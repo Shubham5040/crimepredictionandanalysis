@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cities — CrimeSight</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="stylesheet" href="shared.css">
+<style>
+.page-header { padding: 40px 0 32px; border-bottom: 1px solid var(--border); }
+.page-title { font-family: var(--font-serif); font-size: 36px; color: var(--text-primary); margin-bottom: 6px; }
+.page-subtitle { font-size: 15px; color: var(--text-secondary); }
+
+.filters-bar {
+  padding: 20px 0;
+  display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+}
+.filters-bar .form-group { flex: 1; min-width: 180px; max-width: 280px; }
+.filters-bar .form-group.search { flex: 2; max-width: 380px; }
+.filter-count { font-size: 13px; color: var(--text-tertiary); margin-left: auto; align-self: center; white-space: nowrap; font-family: var(--font-mono); }
+
+.cities-layout { display: grid; grid-template-columns: 1fr 380px; gap: 24px; padding: 24px 0; align-items: start; }
+
+/* Table side */
+.cities-table-wrap { }
+.table-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.table-header-title { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+
+.cities-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cities-table th {
+  font-size: 10px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase;
+  color: var(--text-tertiary); padding: 9px 12px; text-align: left;
+  border-bottom: 1px solid var(--border); background: #f8fafc;
+  cursor: pointer; white-space: nowrap; user-select: none;
+}
+.cities-table th:hover { color: var(--accent); }
+.cities-table th.sorted { color: var(--accent); }
+.cities-table th .sort-icon { opacity: 0.4; margin-left: 4px; font-size: 9px; }
+.cities-table th.sorted .sort-icon { opacity: 1; }
+.cities-table td {
+  padding: 10px 12px; border-bottom: 1px solid var(--border-light);
+  color: var(--text-primary);
+}
+.cities-table tr { cursor: pointer; transition: background 0.1s; }
+.cities-table tr:hover td { background: #f8faff; }
+.cities-table tr.selected td { background: rgba(37,99,235,0.06); }
+.cities-table tr:last-child td { border-bottom: none; }
+
+.pagination {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 0; margin-top: 8px;
+}
+.pagination-info { font-size: 13px; color: var(--text-tertiary); font-family: var(--font-mono); }
+.pagination-btns { display: flex; gap: 4px; }
+.page-btn {
+  width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); border-radius: 6px; font-size: 13px;
+  font-weight: 500; color: var(--text-secondary); background: white;
+  cursor: pointer; transition: all 0.15s;
+}
+.page-btn:hover { border-color: var(--accent); color: var(--accent); }
+.page-btn.active { background: var(--accent); border-color: var(--accent); color: white; }
+.page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Detail panel */
+.detail-panel {
+  position: sticky; top: 80px;
+  background: white; border: 1px solid var(--border);
+  border-radius: var(--radius-lg); overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.detail-empty {
+  padding: 60px 24px; text-align: center;
+}
+.detail-empty-icon { font-size: 40px; margin-bottom: 12px; }
+.detail-empty-text { font-size: 14px; color: var(--text-tertiary); }
+
+.detail-top {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(135deg, rgba(37,99,235,0.03), rgba(16,185,129,0.02));
+}
+.detail-city-name {
+  font-family: var(--font-serif); font-size: 22px; color: var(--text-primary);
+  margin-bottom: 4px; line-height: 1.2;
+}
+.detail-state { font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.detail-score {
+  font-family: var(--font-mono); font-size: 42px; font-weight: 500;
+  line-height: 1;
+}
+.detail-score-label { font-size: 11px; color: var(--text-tertiary); letter-spacing: 0.5px; margin-top: 4px; }
+
+.detail-section { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.detail-section:last-child { border-bottom: none; }
+.detail-section-title {
+  font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--text-tertiary); margin-bottom: 12px;
+}
+.detail-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.detail-kv { }
+.detail-kv-label { font-size: 11px; color: var(--text-tertiary); margin-bottom: 2px; }
+.detail-kv-val { font-size: 15px; font-weight: 600; color: var(--text-primary); font-family: var(--font-mono); }
+
+.crime-mini-bars { }
+.crime-mini-row {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+}
+.crime-mini-name { width: 80px; font-size: 11px; color: var(--text-tertiary); }
+.crime-mini-track { flex: 1; height: 4px; background: #f1f5f9; border-radius: 2px; overflow: hidden; }
+.crime-mini-fill { height: 100%; border-radius: 2px; background: var(--accent); transition: width 0.6s; }
+.crime-mini-val { width: 55px; text-align: right; font-size: 11px; font-family: var(--font-mono); color: var(--text-secondary); }
+
+.detail-model-compare { display: flex; gap: 10px; margin-top: 12px; }
+.model-pred-box {
+  flex: 1; padding: 10px; border-radius: 8px; text-align: center;
+}
+.model-pred-box.rf { background: rgba(37,99,235,0.06); border: 1px solid rgba(37,99,235,0.15); }
+.model-pred-box.lr { background: rgba(16,185,129,0.06); border: 1px solid rgba(16,185,129,0.15); }
+.model-pred-val { font-family: var(--font-mono); font-size: 20px; font-weight: 600; color: var(--text-primary); }
+.model-pred-label { font-size: 10px; color: var(--text-tertiary); margin-top: 2px; }
+
+@media(max-width: 1000px) { .cities-layout { grid-template-columns: 1fr; } .detail-panel { position: static; } }
+@media(max-width: 640px) { .filters-bar { flex-direction: column; } .filters-bar .form-group { max-width: none; width: 100%; } }
+</style>
+</head>
+<body class="cities-page">
+  <nav class="navbar">
+    <div class="container">
+      <div class="nav-inner">
+        <a href="index.html" class="nav-brand">
+          <div class="brand-mark">DDM</div>
+          <span>CrimeSight</span>
+        </a>
+        <div class="nav-links">
+          <a href="index.html">Home</a>
+          <a href="cities.html" class="active">Cities</a>
+          <a href="analysis.html">Analysis</a>
+          <a href="predict.html">Predict</a>
+          <a href="model.html">Model</a>
+          <a href="assignments.html">Assignments</a>
+        </div>
+        <a href="predict.html" class="btn btn-primary btn-sm">Run Prediction</a>
+      </div>
+    </div>
+  </nav>
+
+<main>
+<div class="container">
+
+  
+  <div class="page-header">
+    <div class="section-label">Community Explorer</div>
+    <h1 class="page-title">Browse All Cities</h1>
+    <p class="page-subtitle">Search, filter and explore crime statistics for 1,994 US communities across 46 states.</p>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters-bar">
+    <div class="form-group search">
+      <label class="form-label">Search Community</label>
+      <input type="text" class="form-input" id="search-input" placeholder="Type a city or state name…">
+    </div>
+    <div class="form-group">
+      <label class="form-label">State</label>
+      <select class="form-select" id="state-filter">
+        <option value="">All States</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Risk Level</label>
+      <select class="form-select" id="risk-filter">
+        <option value="">All Risk Levels</option>
+        <option value="Critical">Critical (&gt;1500)</option>
+        <option value="High">High (800–1500)</option>
+        <option value="Medium">Medium (400–800)</option>
+        <option value="Low">Low (&lt;400)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Sort By</label>
+      <select class="form-select" id="sort-by">
+        <option value="ViolentCrimesPerPop-desc">Violent Crime ↓</option>
+        <option value="ViolentCrimesPerPop-asc">Violent Crime ↑</option>
+        <option value="population-desc">Population ↓</option>
+        <option value="medIncome-desc">Income ↓</option>
+        <option value="communityname-asc">Name A–Z</option>
+      </select>
+    </div>
+    <div class="filter-count" id="filter-count">— of — communities</div>
+  </div>
+
+  <div class="cities-layout">
+    <!-- Table -->
+    <div class="cities-table-wrap">
+      <div class="table-header">
+        <span class="table-header-title" id="table-header-title">Communities</span>
+        <div class="tab-bar" style="margin:0;">
+          <button class="tab-btn active" onclick="setView('table',this)">Table View</button>
+          <button class="tab-btn" onclick="setView('cards',this)">Card View</button>
+        </div>
+      </div>
+
+      <div id="table-view">
+        <div class="card" style="overflow:hidden;">
+          <div class="table-wrap">
+            <table class="cities-table" id="cities-table">
+              <thead>
+                <tr>
+                  <th data-sort="communityname">Community <span class="sort-icon">↕</span></th>
+                  <th data-sort="state">State <span class="sort-icon">↕</span></th>
+                  <th data-sort="ViolentCrimesPerPop">Violent/100K <span class="sort-icon">↕</span></th>
+                  <th data-sort="murdPerPop">Murder <span class="sort-icon">↕</span></th>
+                  <th data-sort="burglPerPop">Burglary <span class="sort-icon">↕</span></th>
+                  <th data-sort="medIncome">Income <span class="sort-icon">↕</span></th>
+                  <th data-sort="PctPopUnderPov">Poverty% <span class="sort-icon">↕</span></th>
+                  <th>Risk</th>
+                </tr>
+              </thead>
+              <tbody id="cities-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="cards-view" style="display:none;">
+        <div id="cards-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;"></div>
+      </div>
+
+      <div class="pagination">
+        <span class="pagination-info" id="page-info">Page 1 of —</span>
+        <div class="pagination-btns" id="pagination-btns"></div>
+      </div>
+    </div>
+
+    <!-- Detail Panel -->
+    <div class="detail-panel" id="detail-panel">
+      <div class="detail-empty">
+        <div class="detail-empty-icon">🏙</div>
+        <div class="detail-empty-text">Select a community<br>to view detailed statistics</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div class="nav-brand" style="margin-bottom:8px;">
+          <div class="brand-mark">DDM</div>
+          <span>CrimeSight</span>
+        </div>
+        <p>A Distributed Data Management project applying ML, MapReduce, and federated learning to crime prediction. NIT Karnataka · M.Tech CSE · 2025–2026.</p>
+      </div>
+      <div class="footer-links" style="flex-direction:column;gap:8px;">
+        <a href="index.html">Overview</a>
+        <a href="analysis.html">Analysis</a>
+        <a href="cities.html">Cities</a>
+        <a href="predict.html">Predict</a>
+        <a href="model.html">Model</a>
+        <a href="assignments.html">Assignments</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>CrimeSight · Shubham Debnath · 252CS029 · NIT Karnataka · DDM 2025–2026</span>
+      <span>Random Forest R² = 0.661 · 1,994 Communities · 46 States</span>
+    </div>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+let filtered = [];
+let currentPage = 1;
+const PAGE_SIZE = 25;
+let currentView = 'table';
+let selectedCity = null;
+
+// Populate state filter
+const states = [...new Set(DATA.cities.map(c => c.state))].sort();
+const stateFilter = document.getElementById('state-filter');
+states.forEach(s => { const o = document.createElement('option'); o.value = s; o.textContent = s; stateFilter.appendChild(o); });
+
+// Filtering
+function applyFilters() {
+  const search = document.getElementById('search-input').value.toLowerCase();
+  const state = document.getElementById('state-filter').value;
+  const risk = document.getElementById('risk-filter').value;
+  const [sortKey, sortDir] = document.getElementById('sort-by').value.split('-');
+
+  filtered = DATA.cities.filter(c => {
+    if (search && !c.communityname.toLowerCase().includes(search) && !c.state.toLowerCase().includes(search)) return false;
+    if (state && c.state !== state) return false;
+    if (risk && c.risk !== risk) return false;
+    return true;
+  });
+
+  filtered.sort((a, b) => {
+    let av = a[sortKey], bv = b[sortKey];
+    if (typeof av === 'string') return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+    return sortDir === 'asc' ? av - bv : bv - av;
+  });
+
+  currentPage = 1;
+  renderTable();
+}
+
+function renderTable() {
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const page = filtered.slice(start, start + PAGE_SIZE);
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+
+  document.getElementById('filter-count').textContent = `${filtered.length.toLocaleString()} of ${DATA.cities.length.toLocaleString()} communities`;
+  document.getElementById('page-info').textContent = `Page ${currentPage} of ${totalPages}`;
+  document.getElementById('table-header-title').textContent = `${filtered.length.toLocaleString()} Communities`;
+
+  if (currentView === 'table') renderTableRows(page);
+  else renderCards(page);
+  renderPagination(totalPages);
+}
+
+function renderTableRows(page) {
+  const tbody = document.getElementById('cities-tbody');
+  tbody.innerHTML = page.map(c => `
+    <tr onclick="showDetail('${c.communityname.replace(/'/g,"\\'")}','${c.state}')" class="${selectedCity && selectedCity.communityname===c.communityname && selectedCity.state===c.state ? 'selected' : ''}">
+      <td style="font-weight:500;max-width:160px;overflow:hidden;text-overflow:ellipsis;">${c.communityname}</td>
+      <td><span class="state-badge">${c.state}</span></td>
+      <td style="font-weight:600;color:${valueColor(c.ViolentCrimesPerPop)};font-family:var(--font-mono);">${fmtNum(c.ViolentCrimesPerPop, 0)}</td>
+      <td style="font-family:var(--font-mono);">${fmtNum(c.murdPerPop,1)}</td>
+      <td style="font-family:var(--font-mono);">${fmtNum(c.burglPerPop,0)}</td>
+      <td style="font-family:var(--font-mono);">${fmtMoney(c.medIncome)}</td>
+      <td style="font-family:var(--font-mono);">${c.PctPopUnderPov ? c.PctPopUnderPov.toFixed(1)+'%' : '—'}</td>
+      <td>${riskBadge(c.risk)}</td>
+    </tr>`).join('');
+}
+
+function renderCards(page) {
+  const grid = document.getElementById('cards-grid');
+  grid.innerHTML = page.map(c => `
+    <div class="card" style="padding:16px;cursor:pointer;transition:all 0.15s;" onclick="showDetail('${c.communityname.replace(/'/g,"\\'")}','${c.state}')"
+         onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='var(--shadow)'"
+         onmouseout="this.style.transform='';this.style.boxShadow=''">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+        <div>
+          <div style="font-weight:600;font-size:14px;color:var(--text-primary);margin-bottom:2px;">${c.communityname}</div>
+          <span class="state-badge">${c.state}</span>
+        </div>
+        ${riskBadge(c.risk)}
+      </div>
+      <div style="font-family:var(--font-mono);font-size:28px;font-weight:500;color:${valueColor(c.ViolentCrimesPerPop)};line-height:1;">${fmtNum(c.ViolentCrimesPerPop,0)}</div>
+      <div style="font-size:11px;color:var(--text-tertiary);margin-top:2px;margin-bottom:10px;">violent crimes / 100K</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;color:var(--text-tertiary);">
+        <span>Pop: ${c.population ? (c.population/1000).toFixed(0)+'K' : '—'}</span>
+        <span>Income: ${c.medIncome ? '$'+(c.medIncome/1000).toFixed(0)+'K' : '—'}</span>
+        <span>Poverty: ${c.PctPopUnderPov ? c.PctPopUnderPov.toFixed(1)+'%' : '—'}</span>
+        <span>Unemp: ${c.PctUnemployed ? c.PctUnemployed.toFixed(1)+'%' : '—'}</span>
+      </div>
+    </div>`).join('');
+}
+
+function renderPagination(totalPages) {
+  const btns = document.getElementById('pagination-btns');
+  const range = [];
+  range.push(1);
+  for (let i = Math.max(2, currentPage-1); i <= Math.min(totalPages-1, currentPage+1); i++) range.push(i);
+  if (totalPages > 1) range.push(totalPages);
+
+  let html = `<button class="page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}>‹</button>`;
+  let prev = 0;
+  for (const p of [...new Set(range)]) {
+    if (p - prev > 1) html += `<button class="page-btn" disabled style="border:none;color:#94a3b8;">…</button>`;
+    html += `<button class="page-btn ${p===currentPage?'active':''}" onclick="goPage(${p})">${p}</button>`;
+    prev = p;
+  }
+  html += `<button class="page-btn" onclick="goPage(${currentPage+1})" ${currentPage>=totalPages?'disabled':''}>›</button>`;
+  btns.innerHTML = html;
+}
+
+function goPage(p) {
+  const total = Math.ceil(filtered.length / PAGE_SIZE);
+  if (p < 1 || p > total) return;
+  currentPage = p;
+  renderTable();
+  window.scrollTo({ top: 200, behavior: 'smooth' });
+}
+
+function setView(v, btn) {
+  currentView = v;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('table-view').style.display = v === 'table' ? 'block' : 'none';
+  document.getElementById('cards-view').style.display = v === 'cards' ? 'block' : 'none';
+  renderTable();
+}
+
+// Show city detail
+function showDetail(name, state) {
+  const city = DATA.cities.find(c => c.communityname === name && c.state === state);
+  if (!city) return;
+  selectedCity = city;
+
+  const panel = document.getElementById('detail-panel');
+  const maxCrime = 5000;
+  const crimes = [
+    { name: 'Violent', val: city.ViolentCrimesPerPop, color: '#ef4444' },
+    { name: 'Burglary', val: city.burglPerPop, color: '#f97316' },
+    { name: 'Larceny', val: city.larcPerPop, color: '#eab308' },
+    { name: 'Auto Theft', val: city.autoTheftPerPop, color: '#6366f1' },
+    { name: 'Assault', val: city.assaultPerPop, color: '#8b5cf6' },
+    { name: 'Robbery', val: city.robbbPerPop, color: '#0ea5e9' },
+    { name: 'Murder', val: city.murdPerPop, color: '#dc2626' },
+  ];
+  const maxCrimeVal = Math.max(...crimes.map(c => c.val || 0));
+
+  panel.innerHTML = `
+    <div class="detail-top">
+      <div class="detail-city-name">${city.communityname}</div>
+      <div class="detail-state">
+        <span class="state-badge">${city.state}</span>
+        ${riskBadge(city.risk)}
+      </div>
+      <div class="detail-score" style="color:${valueColor(city.ViolentCrimesPerPop)}">${fmtNum(city.ViolentCrimesPerPop, 0)}</div>
+      <div class="detail-score-label">VIOLENT CRIMES PER 100,000 POPULATION</div>
+    </div>
+
+    <div class="detail-section">
+      <div class="detail-section-title">Crime Breakdown</div>
+      <div class="crime-mini-bars">
+        ${crimes.map(c => `
+          <div class="crime-mini-row">
+            <div class="crime-mini-name">${c.name}</div>
+            <div class="crime-mini-track">
+              <div class="crime-mini-fill" style="width:${Math.min((c.val||0)/maxCrimeVal*100, 100).toFixed(1)}%;background:${c.color};"></div>
+            </div>
+            <div class="crime-mini-val">${fmtNum(c.val,1)}</div>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="detail-section">
+      <div class="detail-section-title">Socioeconomic Indicators</div>
+      <div class="detail-grid-2">
+        <div class="detail-kv">
+          <div class="detail-kv-label">Population</div>
+          <div class="detail-kv-val">${city.population ? (city.population/1000).toFixed(1)+'K' : '—'}</div>
+        </div>
+        <div class="detail-kv">
+          <div class="detail-kv-label">Median Income</div>
+          <div class="detail-kv-val">${fmtMoney(city.medIncome)}</div>
+        </div>
+        <div class="detail-kv">
+          <div class="detail-kv-label">Unemployment</div>
+          <div class="detail-kv-val">${city.PctUnemployed ? city.PctUnemployed.toFixed(1)+'%' : '—'}</div>
+        </div>
+        <div class="detail-kv">
+          <div class="detail-kv-label">Under Poverty</div>
+          <div class="detail-kv-val">${city.PctPopUnderPov ? city.PctPopUnderPov.toFixed(1)+'%' : '—'}</div>
+        </div>
+        <div class="detail-kv">
+          <div class="detail-kv-label">No HS Diploma</div>
+          <div class="detail-kv-val">${city.PctNotHSGrad ? city.PctNotHSGrad.toFixed(1)+'%' : '—'}</div>
+        </div>
+        <div class="detail-kv">
+          <div class="detail-kv-label">Non-Violent/100K</div>
+          <div class="detail-kv-val">${fmtNum(city.nonViolPerPop, 0)}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="detail-section">
+      <div class="detail-section-title">Model Predictions</div>
+      <div class="detail-model-compare">
+        <div class="model-pred-box rf">
+          <div class="model-pred-val" style="color:#2563eb;">${fmtNum(city.rf_predicted,0)}</div>
+          <div class="model-pred-label">Random Forest</div>
+        </div>
+        <div class="model-pred-box lr">
+          <div class="model-pred-val" style="color:#059669;">${fmtNum(city.lr_predicted,0)}</div>
+          <div class="model-pred-label">Linear Regression</div>
+        </div>
+        <div class="model-pred-box" style="background:rgba(15,23,42,0.04);border:1px solid var(--border);">
+          <div class="model-pred-val" style="color:#1e293b;">${fmtNum(city.ViolentCrimesPerPop,0)}</div>
+          <div class="model-pred-label">Actual Value</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="detail-section" style="padding-bottom:16px;">
+      <a href="predict.html" class="btn btn-primary" style="width:100%;justify-content:center;">
+        Predict for Custom Parameters →
+      </a>
+    </div>`;
+
+  // Re-highlight selected row
+  document.querySelectorAll('.cities-table tr').forEach(r => r.classList.remove('selected'));
+}
+
+// Event listeners
+document.getElementById('search-input').addEventListener('input', debounce(applyFilters));
+document.getElementById('state-filter').addEventListener('change', applyFilters);
+document.getElementById('risk-filter').addEventListener('change', applyFilters);
+document.getElementById('sort-by').addEventListener('change', applyFilters);
+
+// Init
+applyFilters();
+</script>
+</body>
+</html>

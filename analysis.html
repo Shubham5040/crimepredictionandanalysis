@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analysis — CrimeSight</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="stylesheet" href="shared.css">
+<style>
+.page-header { padding: 40px 0 32px; border-bottom: 1px solid var(--border); }
+.page-title { font-family: var(--font-serif); font-size: 36px; color: var(--text-primary); margin-bottom: 6px; }
+.page-subtitle { font-size: 15px; color: var(--text-secondary); }
+
+.analysis-section { padding: 48px 0; border-bottom: 1px solid var(--border); }
+.analysis-section:last-child { border-bottom: none; }
+.analysis-label { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); font-family: var(--font-mono); margin-bottom: 8px; }
+.analysis-title { font-family: var(--font-serif); font-size: 26px; color: var(--text-primary); margin-bottom: 8px; }
+.analysis-desc { font-size: 14px; color: var(--text-secondary); line-height: 1.6; max-width: 680px; margin-bottom: 28px; }
+
+.chart-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.chart-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+
+/* Correlation bars */
+.corr-list { }
+.corr-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 0; border-bottom: 1px solid var(--border-light);
+}
+.corr-row:last-child { border-bottom: none; }
+.corr-feature { width: 180px; font-size: 13px; font-family: var(--font-mono); color: var(--text-secondary); }
+.corr-track { flex: 1; position: relative; height: 20px; display: flex; align-items: center; }
+.corr-center { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--border); }
+.corr-fill-pos {
+  position: absolute; left: 50%; height: 8px; border-radius: 0 3px 3px 0;
+  background: linear-gradient(90deg, #2563eb, #6366f1); transition: width 0.8s;
+}
+.corr-fill-neg {
+  position: absolute; height: 8px; border-radius: 3px 0 0 3px; right: 50%;
+  background: linear-gradient(90deg, #ef4444, #f97316); transition: width 0.8s;
+}
+.corr-val { width: 60px; text-align: right; font-size: 12px; font-family: var(--font-mono); font-weight: 600; }
+
+/* State comparison table */
+.state-table-section { }
+.state-heatmap { width: 100%; border-collapse: collapse; font-size: 13px; }
+.state-heatmap th {
+  font-size: 10px; letter-spacing: 0.8px; text-transform: uppercase;
+  color: var(--text-tertiary); padding: 9px 14px; border-bottom: 2px solid var(--border);
+  text-align: left; font-weight: 600; background: #f8fafc;
+}
+.state-heatmap td { padding: 9px 14px; border-bottom: 1px solid var(--border-light); }
+.state-heatmap tr:hover td { background: #f8faff; }
+.heatmap-cell { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); }
+.heat-bar { width: 48px; height: 4px; border-radius: 2px; display: inline-block; }
+
+/* Insight cards */
+.insights-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 28px; }
+.insight-card {
+  background: white; border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 20px;
+  border-left: 3px solid;
+}
+.insight-card.blue { border-left-color: var(--accent); }
+.insight-card.green { border-left-color: #16a34a; }
+.insight-card.orange { border-left-color: #d97706; }
+.insight-card.red { border-left-color: var(--danger); }
+.insight-card h4 { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; }
+.insight-card p { font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+
+@media(max-width: 900px) { .chart-grid-2, .chart-grid-3, .insights-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <div class="nav-inner">
+        <a href="index.html" class="nav-brand">
+          <div class="brand-mark">DDM</div>
+          <span>CrimeSight</span>
+        </a>
+        <div class="nav-links">
+          <a href="index.html" >Home</a>
+          <a href="cities.html">Cities</a>
+          <a href="analysis.html" class="active">Analysis</a>
+          <a href="predict.html">Predict</a>
+          <a href="model.html">Model</a>
+          <a href="assignments.html">Assignments</a>
+        </div>
+        <a href="predict.html" class="btn btn-primary btn-sm">Run Prediction</a>
+      </div>
+    </div>
+  </nav>
+
+<main>
+<div class="container">
+
+  <div class="page-header">
+    <div class="section-label">Statistical Analysis</div>
+    <h1 class="page-title">Deep Crime Analysis</h1>
+    <p class="page-subtitle">Explore relationships between socioeconomic factors and violent crime rates across 1,994 US communities.</p>
+  </div>
+
+  <!-- INSIGHTS -->
+  <section class="analysis-section" style="padding-top:40px;">
+    <div class="analysis-label">Key Findings</div>
+    <h2 class="analysis-title">What the Data Reveals</h2>
+    <div class="insights-grid" id="insights-grid">
+      <div class="insight-card blue">
+        <h4>🔵 Family Structure Dominates</h4>
+        <p>% of kids born to never-married parents (30.5% importance) and 2-parent family rate (17.9%) are the strongest predictors — far above economic factors.</p>
+      </div>
+      <div class="insight-card red">
+        <h4>🔴 DC Has the Highest Rate</h4>
+        <p>Washington DC averages 3,048 violent crimes per 100K — nearly 5× the national average of 589. Louisiana (1,313) and South Carolina (1,233) follow.</p>
+      </div>
+      <div class="insight-card green">
+        <h4>🟢 Income Correlates Negatively</h4>
+        <p>Median income shows a moderate negative correlation with violent crime. Communities earning $75K+ median income average under 200 violent crimes per 100K.</p>
+      </div>
+      <div class="insight-card orange">
+        <h4>🟡 Poverty Amplifies Risk</h4>
+        <p>Communities with &gt;30% poverty rate average 1,100+ violent crimes per 100K — nearly double those with &lt;10% poverty rate at ~280 per 100K.</p>
+      </div>
+      <div class="insight-card blue">
+        <h4>📈 Larceny Most Common</h4>
+        <p>Larceny averages 4,908 per 100K — by far the most common crime type. Violent crimes average 589 per 100K. Murder is rare at 5.9 per 100K.</p>
+      </div>
+      <div class="insight-card green">
+        <h4>⚖️ Police Density Mixed Effect</h4>
+        <p>Higher police per capita correlates weakly with higher recorded crime rates — likely a detection effect where more policing means more reported incidents.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCATTER -->
+  <section class="analysis-section">
+    <div class="analysis-label">Scatter Analysis</div>
+    <h2 class="analysis-title">Poverty vs Violent Crime</h2>
+    <p class="analysis-desc">Each point represents a US community. Colour indicates income level. A clear positive relationship exists between poverty rate and violent crime intensity, though outliers reveal the complexity of causation.</p>
+    <div class="chart-grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Poverty Rate vs Violent Crime Rate</div>
+            <div class="card-subtitle">% under poverty line vs crimes per 100K pop · 350 communities sampled</div>
+          </div>
+        </div>
+        <div style="padding:0 24px 24px; height:320px;">
+          <canvas id="scatterChart"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Unemployment vs Violent Crime</div>
+            <div class="card-subtitle">% unemployed vs crimes per 100K pop</div>
+          </div>
+        </div>
+        <div style="padding:0 24px 24px; height:320px;">
+          <canvas id="unempScatterChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CORRELATION -->
+  <section class="analysis-section" id="correlation">
+    <div class="analysis-label">Feature Correlations</div>
+    <h2 class="analysis-title">Socioeconomic Correlations with Crime</h2>
+    <p class="analysis-desc">Pearson correlation of key notebook features with violent crime rate. Positive values indicate features that increase with crime; negative values indicate protective factors. Based on the exact features from your notebook model.</p>
+    <div class="chart-grid-2">
+      <div class="card card-full">
+        <div class="card-title" style="margin-bottom:4px;">Correlation with Violent Crime Rate</div>
+        <div class="card-subtitle" style="margin-bottom:20px;">Notebook model features — Pearson r values</div>
+        <div class="corr-list" id="corr-bars"></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Correlation Bar Chart</div>
+            <div class="card-subtitle">Positive = increases crime · Negative = reduces crime</div>
+          </div>
+        </div>
+        <div style="padding:0 24px 24px; height:280px;">
+          <canvas id="corrBarChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATE BREAKDOWN -->
+  <section class="analysis-section">
+    <div class="analysis-label">Geographic Analysis</div>
+    <h2 class="analysis-title">State-Level Crime Breakdown</h2>
+    <p class="analysis-desc">Average crime rates per 100,000 population by state. Click column headers to sort.</p>
+    <div class="chart-grid-2" style="margin-bottom:20px;">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Crime Types by State (Top 15)</div></div>
+        <div style="padding:0 24px 24px; height:280px;">
+          <canvas id="stateStackedChart"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Income vs Crime by State</div></div>
+        <div style="padding:0 24px 24px; height:280px;">
+          <canvas id="incomeVsCrimeChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-full">
+        <div class="card-title" style="margin-bottom:16px;">All States Crime Summary</div>
+        <div class="table-wrap">
+          <table class="state-heatmap" id="state-table">
+            <thead>
+              <tr>
+                <th>State</th>
+                <th>Violent / 100K</th>
+                <th>Murder / 100K</th>
+                <th>Robbery / 100K</th>
+                <th>Burglary / 100K</th>
+                <th>Larceny / 100K</th>
+                <th>Auto Theft</th>
+                <th>Median Income</th>
+                <th>Poverty %</th>
+              </tr>
+            </thead>
+            <tbody id="state-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INCOME QUARTILE ANALYSIS -->
+  <section class="analysis-section" style="border-bottom:none;">
+    <div class="analysis-label">Deep Dive</div>
+    <h2 class="analysis-title">Crime by Income Quartile</h2>
+    <p class="analysis-desc">Grouping communities into income quartiles reveals a stark inverse relationship between economic prosperity and violent crime rates.</p>
+    <div class="chart-grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Violent Crime Rate by Income Quartile</div></div>
+        <div style="padding:0 24px 24px; height:260px;">
+          <canvas id="incomeQuartileChart"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Crime Rate by Poverty Level Group</div></div>
+        <div style="padding:0 24px 24px; height:260px;">
+          <canvas id="povertyGroupChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div class="nav-brand" style="margin-bottom:8px;">
+          <div class="brand-mark">DDM</div>
+          <span>CrimeSight</span>
+        </div>
+        <p>A Distributed Data Management project applying ML, MapReduce, and federated learning to crime prediction. NIT Karnataka · M.Tech CSE · 2025–2026.</p>
+      </div>
+      <div class="footer-links" style="flex-direction:column;gap:8px;">
+        <a href="index.html">Overview</a>
+        <a href="analysis.html">Analysis</a>
+        <a href="cities.html">Cities</a>
+        <a href="predict.html">Predict</a>
+        <a href="model.html">Model</a>
+        <a href="assignments.html">Assignments</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>CrimeSight · Shubham Debnath · 252CS029 · NIT Karnataka · DDM 2025–2026</span>
+      <span>Random Forest R² = 0.661 · 1,994 Communities · 46 States</span>
+    </div>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const cities = DATA.cities;
+  const states = DATA.states;
+
+  // ── SCATTER: Poverty vs Crime
+  const sc = DATA.scatter;
+  new Chart(document.getElementById('scatterChart'), {
+    type: 'scatter',
+    data: {
+      datasets: [{
+        label: 'Communities',
+        data: sc.map(d => ({x: d.PctPopUnderPov, y: d.ViolentCrimesPerPop, city: d.city, state: d.state})),
+        backgroundColor: sc.map(d => {
+          const v = d.ViolentCrimesPerPop;
+          if (v > 1500) return 'rgba(239,68,68,0.65)';
+          if (v > 800) return 'rgba(249,115,22,0.65)';
+          if (v > 400) return 'rgba(234,179,8,0.65)';
+          return 'rgba(34,197,94,0.65)';
+        }),
+        pointRadius: 5, pointHoverRadius: 8,
+      }]
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      plugins: {
+        ...CHART_DEFAULTS.plugins,
+        legend: { display: false },
+        tooltip: { ...CHART_DEFAULTS.plugins.tooltip, callbacks: {
+          label: ctx => `${ctx.raw.city}, ${ctx.raw.state}: Violent=${ctx.raw.y}, Poverty=${ctx.raw.x}%`
+        }}
+      },
+      scales: {
+        x: { ...CHART_DEFAULTS.scales.x, title: { display: true, text: 'Poverty Rate (%)', color: '#94a3b8', font:{size:11} }},
+        y: { ...CHART_DEFAULTS.scales.y, title: { display: true, text: 'Violent Crimes / 100K', color: '#94a3b8', font:{size:11} }}
+      }
+    }
+  });
+
+  // ── SCATTER: Unemployment vs Crime
+  new Chart(document.getElementById('unempScatterChart'), {
+    type: 'scatter',
+    data: {
+      datasets: [{
+        label: 'Communities',
+        data: sc.map(d => ({x: d.PctUnemployed, y: d.ViolentCrimesPerPop, city: d.city})),
+        backgroundColor: 'rgba(99,102,241,0.5)',
+        pointRadius: 4, pointHoverRadius: 7,
+      }]
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      plugins: { ...CHART_DEFAULTS.plugins, legend: { display: false },
+        tooltip: { ...CHART_DEFAULTS.plugins.tooltip, callbacks: {
+          label: ctx => `${ctx.raw.city}: Violent=${ctx.raw.y}, Unemp=${ctx.raw.x}%`
+        }}
+      },
+      scales: {
+        x: { ...CHART_DEFAULTS.scales.x, title: { display: true, text: 'Unemployment Rate (%)', color: '#94a3b8', font:{size:11} }},
+        y: { ...CHART_DEFAULTS.scales.y, title: { display: true, text: 'Violent Crimes / 100K', color: '#94a3b8', font:{size:11} }}
+      }
+    }
+  });
+
+  // ── CORRELATION BARS
+  const corrList = DATA.correlations;
+  const maxCorr = Math.max(...corrList.map(c => Math.abs(c.corr)));
+  document.getElementById('corr-bars').innerHTML = corrList.map(c => `
+    <div class="corr-row">
+      <div class="corr-feature">${c.feature}</div>
+      <div class="corr-track">
+        <div class="corr-center"></div>
+        ${c.corr >= 0
+          ? `<div class="corr-fill-pos" style="width:${(c.corr/maxCorr*45).toFixed(1)}%;"></div>`
+          : `<div class="corr-fill-neg" style="width:${(Math.abs(c.corr)/maxCorr*45).toFixed(1)}%;"></div>`}
+      </div>
+      <div class="corr-val" style="color:${c.corr > 0 ? '#2563eb' : '#ef4444'};">${c.corr > 0 ? '+' : ''}${c.corr.toFixed(3)}</div>
+    </div>`).join('');
+
+  // ── CORR BAR CHART
+  new Chart(document.getElementById('corrBarChart'), {
+    type: 'bar',
+    data: {
+      labels: corrList.map(c => c.feature),
+      datasets: [{
+        data: corrList.map(c => c.corr),
+        backgroundColor: corrList.map(c => c.corr > 0 ? 'rgba(37,99,235,0.7)' : 'rgba(239,68,68,0.7)'),
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      indexAxis: 'y',
+      plugins: { ...CHART_DEFAULTS.plugins, legend: { display: false } },
+      scales: {
+        x: { ...CHART_DEFAULTS.scales.x, title: { display: true, text: 'Pearson r', color: '#94a3b8', font:{size:11} }},
+        y: { ...CHART_DEFAULTS.scales.y, ticks: { ...CHART_DEFAULTS.scales.y.ticks, font: { size: 11, family: 'DM Mono' } }}
+      }
+    }
+  });
+
+  // ── STATE STACKED CHART
+  const top15 = states.slice(0, 15);
+  new Chart(document.getElementById('stateStackedChart'), {
+    type: 'bar',
+    data: {
+      labels: top15.map(s => s.state),
+      datasets: [
+        { label: 'Murder', data: top15.map(s => s.murdPerPop), backgroundColor: '#ef4444', stack: 'a' },
+        { label: 'Robbery', data: top15.map(s => s.robbbPerPop), backgroundColor: '#f97316', stack: 'a' },
+        { label: 'Rape', data: top15.map(s => s.rapesPerPop), backgroundColor: '#eab308', stack: 'a' },
+        { label: 'Assault', data: top15.map(s => s.assaultPerPop), backgroundColor: '#6366f1', stack: 'a' },
+      ]
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      scales: {
+        x: { ...CHART_DEFAULTS.scales.x, ticks: { ...CHART_DEFAULTS.scales.x.ticks, font:{size:10,family:'DM Mono'} } },
+        y: { ...CHART_DEFAULTS.scales.y, stacked: true },
+      },
+      plugins: { ...CHART_DEFAULTS.plugins, legend: { ...CHART_DEFAULTS.plugins.legend, position: 'bottom' } }
+    }
+  });
+
+  // ── INCOME VS CRIME
+  const statesForScatter = states.filter(s => s.medIncome && s.ViolentCrimesPerPop);
+  new Chart(document.getElementById('incomeVsCrimeChart'), {
+    type: 'scatter',
+    data: {
+      datasets: [{
+        label: 'States',
+        data: statesForScatter.map(s => ({x: s.medIncome, y: s.ViolentCrimesPerPop, state: s.state})),
+        backgroundColor: statesForScatter.map(s => valueColor(s.ViolentCrimesPerPop) + 'cc'),
+        pointRadius: 6, pointHoverRadius: 9,
+      }]
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      plugins: { ...CHART_DEFAULTS.plugins, legend: { display: false },
+        tooltip: { ...CHART_DEFAULTS.plugins.tooltip, callbacks: { label: ctx => `${ctx.raw.state}: Income=$${ctx.raw.x?.toLocaleString()}, Violent=${ctx.raw.y?.toFixed(0)}` }}
+      },
+      scales: {
+        x: { ...CHART_DEFAULTS.scales.x, title: { display: true, text: 'Median Income ($)', color:'#94a3b8', font:{size:11} }},
+        y: { ...CHART_DEFAULTS.scales.y, title: { display: true, text: 'Violent Crimes / 100K', color:'#94a3b8', font:{size:11} }}
+      }
+    }
+  });
+
+  // ── STATE TABLE
+  const maxV = Math.max(...states.map(s => s.ViolentCrimesPerPop));
+  const tbody = document.getElementById('state-tbody');
+  tbody.innerHTML = states.map(s => {
+    const pct = (s.ViolentCrimesPerPop / maxV * 100).toFixed(0);
+    const col = valueColor(s.ViolentCrimesPerPop);
+    return `<tr>
+      <td><span class="state-badge">${s.state}</span></td>
+      <td><div class="heatmap-cell">
+        <span style="color:${col};font-weight:600;">${s.ViolentCrimesPerPop?.toFixed(0) || '—'}</span>
+        <span class="heat-bar" style="background:${col};width:${pct}%;opacity:0.3;"></span>
+      </div></td>
+      <td>${s.murdPerPop?.toFixed(1) || '—'}</td>
+      <td>${s.robbbPerPop?.toFixed(0) || '—'}</td>
+      <td>${s.burglPerPop?.toFixed(0) || '—'}</td>
+      <td>${s.larcPerPop?.toFixed(0) || '—'}</td>
+      <td>${s.autoTheftPerPop?.toFixed(0) || '—'}</td>
+      <td>${s.medIncome ? '$' + s.medIncome.toLocaleString() : '—'}</td>
+      <td>${s.PctPopUnderPov?.toFixed(1) || '—'}%</td>
+    </tr>`;
+  }).join('');
+
+  // ── INCOME QUARTILE
+  const validCities = cities.filter(c => c.medIncome && c.ViolentCrimesPerPop);
+  validCities.sort((a,b) => a.medIncome - b.medIncome);
+  const qSize = Math.floor(validCities.length / 4);
+  const quartiles = ['Q1 Low\n(<$25K)', 'Q2 Lower-Mid\n($25K–$40K)', 'Q3 Upper-Mid\n($40K–$60K)', 'Q4 High\n(>$60K)'];
+  const quartileAvgs = [0,1,2,3].map(i => {
+    const slice = validCities.slice(i * qSize, (i+1) * qSize);
+    return slice.reduce((s,c) => s + c.ViolentCrimesPerPop, 0) / slice.length;
+  });
+
+  new Chart(document.getElementById('incomeQuartileChart'), {
+    type: 'bar',
+    data: {
+      labels: quartiles,
+      datasets: [{ label: 'Avg Violent Crime / 100K', data: quartileAvgs.map(v => v.toFixed(0)),
+        backgroundColor: ['#ef4444','#f97316','#eab308','#22c55e'], borderRadius: 6 }]
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      plugins: { ...CHART_DEFAULTS.plugins, legend: { display: false } },
+      scales: {
+        x: { ...CHART_DEFAULTS.scales.x, ticks: { ...CHART_DEFAULTS.scales.x.ticks, font: { size: 10 } }},
+        y: { ...CHART_DEFAULTS.scales.y, title: { display: true, text: 'Avg Violent / 100K', color:'#94a3b8', font:{size:11} }}
+      }
+    }
+  });
+
+  // ── POVERTY GROUP CHART
+  const povGroups = ['0–10%','10–20%','20–30%','30–40%','>40%'];
+  const povAvgs = povGroups.map((_, i) => {
+    const lo = i * 10, hi = i < 4 ? lo + 10 : 100;
+    const slice = cities.filter(c => c.PctPopUnderPov != null && c.PctPopUnderPov >= lo && c.PctPopUnderPov < hi && c.ViolentCrimesPerPop);
+    return slice.length ? slice.reduce((s,c) => s + c.ViolentCrimesPerPop, 0) / slice.length : 0;
+  });
+
+  new Chart(document.getElementById('povertyGroupChart'), {
+    type: 'bar',
+    data: {
+      labels: povGroups,
+      datasets: [{ label: 'Avg Violent / 100K', data: povAvgs.map(v => v.toFixed(0)),
+        backgroundColor: ['#22c55e','#84cc16','#eab308','#f97316','#ef4444'], borderRadius: 6 }]
+    },
+    options: {
+      ...CHART_DEFAULTS,
+      plugins: { ...CHART_DEFAULTS.plugins, legend: { display: false } },
+      scales: {
+        x: { ...CHART_DEFAULTS.scales.x, title: { display: true, text: 'Poverty Rate Group', color:'#94a3b8', font:{size:11} }},
+        y: { ...CHART_DEFAULTS.scales.y, title: { display: true, text: 'Avg Violent / 100K', color:'#94a3b8', font:{size:11} }}
+      }
+    }
+  });
+});
+</script>
+</body>
+</html>

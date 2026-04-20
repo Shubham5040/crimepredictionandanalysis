@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrimeSight — Distributed Data Management Project</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="stylesheet" href="shared.css">
+<style>
+
+/* ── GRAY THEME OVERRIDES ── */
+:root {
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-hover: #f0f2f5;
+  --border: #d8dde6;
+  --border-light: #e8ecf0;
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-tertiary: #9ca3af;
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-light: rgba(29,78,216,0.08);
+  --accent-subtle: rgba(29,78,216,0.04);
+}
+
+/* ── HERO ── */
+.hero {
+  padding: 0;
+  border-bottom: 1px solid var(--border);
+  position: relative; overflow: hidden;
+}
+.hero-banner {
+  background: #374151;
+  padding: 72px 0 60px;
+  position: relative; overflow: hidden;
+}
+.hero-banner::before {
+  content: '';
+  position: absolute; inset: 0;
+  background:
+  radial-gradient(ellipse 60% 60% at 80% 20%, rgba(107,114,128,0.15) 0%, transparent 60%),
+  radial-gradient(ellipse 40% 50% at 10% 80%, rgba(156,163,175,0.1) 0%, transparent 60%);
+  pointer-events: none;
+}
+.hero-banner::after {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(107,114,128,0.5), transparent);
+}
+/* Grid lines overlay */
+.hero-grid {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+.hero-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(29,78,216,0.15); border: 1px solid rgba(29,78,216,0.35);
+  color: #93c5fd; font-size: 11px; font-weight: 600;
+  padding: 5px 12px; border-radius: 20px; letter-spacing: 0.8px;
+  margin-bottom: 24px; font-family: var(--font-mono);
+  text-transform: uppercase;
+}
+.hero-eyebrow-dot { width: 6px; height: 6px; border-radius: 50%; background: #60a5fa; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+
+.hero-title {
+  font-family: var(--font-serif);
+  font-size: clamp(36px, 5vw, 64px);
+  color: #f9fafb;
+  line-height: 1.1;
+  margin-bottom: 20px;
+  max-width: 760px;
+}
+.hero-title em { font-style: italic; color: #93c5fd; }
+.hero-desc {
+  font-size: 16px; color: #9ca3af; line-height: 1.75;
+  max-width: 560px; margin-bottom: 36px;
+}
+.hero-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.btn-hero-primary {
+  background: #1d4ed8; color: white; border: 1px solid #2563eb;
+  padding: 10px 22px; border-radius: 7px; font-size: 14px; font-weight: 500;
+  cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  transition: all 0.15s; white-space: nowrap;
+}
+.btn-hero-primary:hover { background: #1e40af; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(29,78,216,0.4); }
+.btn-hero-outline {
+  background: rgba(255,255,255,0.06); color: #d1d5db; border: 1px solid rgba(255,255,255,0.15);
+  padding: 10px 22px; border-radius: 7px; font-size: 14px; font-weight: 500;
+  cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  transition: all 0.15s; white-space: nowrap;
+}
+.btn-hero-outline:hover { background: rgba(255,255,255,0.1); color: white; }
+
+/* ── STAT BAR (under hero) ── */
+.stat-bar {
+  background: #1a2234;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  display: grid; grid-template-columns: repeat(4, 1fr);
+}
+.stat-bar-item {
+  padding: 24px 28px; border-right: 1px solid rgba(255,255,255,0.06);
+  position: relative;
+}
+.stat-bar-item:last-child { border-right: none; }
+.stat-bar-val {
+  font-family: var(--font-serif); font-size: 36px; color: #f9fafb;
+  line-height: 1; margin-bottom: 5px; display: block;
+}
+.stat-bar-label { font-size: 12px; color: #6b7280; font-weight: 500; }
+.stat-bar-sub { font-size: 11px; color: #374151; font-family: var(--font-mono); margin-top: 3px; }
+
+/* ── DDM BADGE STRIP ── */
+.ddm-strip {
+  background: #f4f5f7; border-bottom: 1px solid var(--border);
+  padding: 14px 0;
+}
+.ddm-strip-inner {
+  display: flex; align-items: center; gap: 32px; flex-wrap: wrap;
+}
+.ddm-pill {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 12px; color: var(--text-secondary); font-family: var(--font-mono);
+}
+.ddm-pill-dot { width: 7px; height: 7px; border-radius: 50%; }
+
+/* ── SECTION ── */
+.section { padding: 56px 0; border-bottom: 1px solid var(--border); }
+.section-header { margin-bottom: 32px; }
+.section-label {
+  font-size: 11px; font-weight: 600; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--accent);
+  font-family: var(--font-mono); margin-bottom: 10px;
+}
+.section-title {
+  font-family: var(--font-serif); font-size: 30px;
+  color: var(--text-primary); line-height: 1.2;
+}
+.section-desc { font-size: 15px; color: var(--text-secondary); margin-top: 8px; line-height: 1.6; }
+
+/* ── FEATURE NAV CARDS ── */
+.nav-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); margin-top: 32px; }
+.nav-card {
+  background: var(--surface);
+  padding: 28px 28px 24px; text-decoration: none; color: inherit;
+  transition: background 0.15s; position: relative; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.nav-card::after {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, var(--accent), rgba(29,78,216,0.3));
+  opacity: 0; transition: opacity 0.15s;
+}
+.nav-card:hover { background: #fafbff; }
+.nav-card:hover::after { opacity: 1; }
+.nav-card-icon {
+  width: 42px; height: 42px; border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; margin-bottom: 14px; flex-shrink: 0;
+}
+.nav-card-title { font-size: 15px; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; }
+.nav-card-desc { font-size: 13px; color: var(--text-secondary); line-height: 1.6; flex: 1; }
+.nav-card-link {
+  font-size: 12px; color: var(--accent); font-weight: 600;
+  margin-top: 14px; display: flex; align-items: center; gap: 4px;
+  font-family: var(--font-mono); letter-spacing: 0.3px; text-transform: uppercase;
+}
+
+/* ── ASSIGNMENTS HIGHLIGHT ── */
+.asgn-highlight {
+  background: #111827; border-radius: 12px; padding: 40px;
+  display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: center;
+  position: relative; overflow: hidden; margin-top: 24px;
+}
+.asgn-highlight::before {
+  content: '';
+  position: absolute; top: -40px; right: 120px;
+  width: 220px; height: 220px;
+  background: radial-gradient(circle, rgba(29,78,216,0.2) 0%, transparent 70%);
+  pointer-events: none;
+}
+.asgn-hl-label {
+  font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase;
+  color: #60a5fa; font-family: var(--font-mono); margin-bottom: 10px;
+}
+.asgn-hl-title {
+  font-family: var(--font-serif); font-size: 26px; color: #f9fafb; line-height: 1.2;
+  margin-bottom: 12px;
+}
+.asgn-hl-desc { font-size: 14px; color: #9ca3af; line-height: 1.7; max-width: 500px; }
+.asgn-hl-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.asgn-hl-tag {
+  font-size: 11px; font-family: var(--font-mono); font-weight: 500;
+  padding: 4px 10px; border-radius: 4px;
+  background: rgba(29,78,216,0.15); border: 1px solid rgba(29,78,216,0.25);
+  color: #93c5fd;
+}
+.asgn-hl-actions { display: flex; flex-direction: column; gap: 10px; min-width: 160px; }
+
+/* ── CHART GRID ── */
+.chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+.chart-body { padding: 0 20px 20px; }
+.chart-body canvas { max-height: 280px; }
+
+/* ── INSIGHT TILES ── */
+.insight-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 28px; }
+.insight-tile {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 18px 20px; border-left: 3px solid;
+}
+.insight-tile.blue { border-left-color: #2563eb; }
+.insight-tile.red { border-left-color: #ef4444; }
+.insight-tile.green { border-left-color: #16a34a; }
+.insight-tile.orange { border-left-color: #f97316; }
+.insight-tile h4 { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; }
+.insight-tile p { font-size: 12px; color: var(--text-secondary); line-height: 1.55; }
+
+/* ── MODEL STRIP ── */
+.model-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 20px; }
+.model-tile {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 14px; text-align: center; position: relative; overflow: hidden;
+}
+.model-tile::after { content:''; position:absolute; bottom:0; left:0; right:0; height:2px; }
+.model-tile:nth-child(1)::after { background:#2563eb; }
+.model-tile:nth-child(2)::after { background:#f97316; }
+.model-tile:nth-child(3)::after { background:#8b5cf6; }
+.model-tile:nth-child(4)::after { background:#16a34a; }
+.model-tile:nth-child(5)::after { background:#06b6d4; }
+.model-tile:nth-child(6)::after { background:#ef4444; }
+.model-tile-r2 { font-family: var(--font-mono); font-size: 19px; font-weight: 700; }
+.model-tile-name { font-size: 11px; color: var(--text-tertiary); margin-top: 3px; }
+
+/* ── TABLE ── */
+.preview-table { width: 100%; border-collapse: collapse; }
+.preview-table th {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase;
+  color: var(--text-tertiary); padding: 10px 16px; text-align: left;
+  border-bottom: 1px solid var(--border); background: #f8f9fb;
+}
+.preview-table td {
+  padding: 12px 16px; font-size: 14px; color: var(--text-primary);
+  border-bottom: 1px solid var(--border-light); vertical-align: middle;
+}
+.preview-table tr:hover td { background: #f5f7ff; }
+.preview-table tr:last-child td { border-bottom: none; }
+
+/* ── PIPELINE VISUAL ── */
+.pipeline-strip {
+  display: flex; align-items: stretch; gap: 0;
+  border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+  margin-top: 28px;
+}
+.pipeline-step {
+  flex: 1; background: var(--surface); padding: 22px 20px;
+  border-right: 1px solid var(--border); position: relative;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+}
+.pipeline-step:last-child { border-right: none; }
+.pipeline-step::after {
+  content: '→'; position: absolute; right: -13px; top: 50%; transform: translateY(-50%);
+  color: var(--accent); font-size: 16px; z-index: 2;
+  background: var(--bg); padding: 0 2px;
+}
+.pipeline-step:last-child::after { display: none; }
+.pipeline-step-icon { font-size: 22px; margin-bottom: 10px; }
+.pipeline-step-title { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
+.pipeline-step-desc { font-size: 11px; color: var(--text-tertiary); line-height: 1.5; }
+
+/* ── RESPONSIVE ── */
+@media(max-width: 900px) {
+  .chart-row, .nav-cards, .insight-strip { grid-template-columns: 1fr; }
+  .stat-bar { grid-template-columns: repeat(2, 1fr); }
+  .model-strip { grid-template-columns: repeat(3, 1fr); }
+  .asgn-highlight { grid-template-columns: 1fr; }
+  .pipeline-strip { flex-direction: column; }
+  .pipeline-step::after { content: '↓'; right: auto; top: auto; bottom: -14px; left: 50%; transform: translateX(-50%); }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="navbar">
+  <div class="container">
+    <div class="nav-inner">
+      <a href="index.html" class="nav-brand">
+        <div class="brand-mark">DDM</div>
+        <span>CrimeSight</span>
+      </a>
+      <div class="nav-links">
+        <a href="index.html" class="active">Home</a>
+        <a href="cities.html">Cities</a>
+        <a href="analysis.html">Analysis</a>
+        <a href="predict.html">Predict</a>
+        <a href="model.html">Model</a>
+        <a href="assignments.html">Assignments</a>
+      </div>
+      <a href="predict.html" class="btn btn-primary btn-sm">Run Prediction</a>
+    </div>
+  </div>
+</nav>
+
+<main>
+
+  <!-- ── DARK HERO BANNER ── -->
+  <section class="hero">
+    <div class="hero-banner">
+      <div class="hero-grid"></div>
+      <div class="container" style="position:relative;z-index:1;">
+        <div class="hero-eyebrow">
+          <span class="hero-eyebrow-dot"></span>
+          DDM · NIT Karnataka · M.Tech CSE · 2025–2026
+        </div>
+        <h1 class="hero-title">
+          Distributed Data Management<br>
+          <em>Crime Prediction Platform</em>
+        </h1>
+        <p class="hero-desc">
+          A full-stack DDM project applying distributed ML, federated learning, and MapReduce paradigms to predict and analyse violent crime rates across 1,994 US communities using the UCI Communities & Crime Dataset.
+        </p>
+        <div class="hero-actions">
+          <a href="predict.html" class="btn-hero-primary">Run Prediction →</a>
+          <a href="assignments.html" class="btn-hero-outline">📋 View Assignments</a>
+          <a href="analysis.html" class="btn-hero-outline">Explore Analysis</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- STATS BAR -->
+    <div class="stat-bar">
+      <div class="stat-bar-item">
+        <span class="stat-bar-val" id="stat-communities">—</span>
+        <div class="stat-bar-label">Communities Analysed</div>
+        <div class="stat-bar-sub">UCI Crime Dataset</div>
+      </div>
+      <div class="stat-bar-item">
+        <span class="stat-bar-val" id="stat-states">—</span>
+        <div class="stat-bar-label">US States Covered</div>
+        <div class="stat-bar-sub">Geographic spread</div>
+      </div>
+      <div class="stat-bar-item">
+        <span class="stat-bar-val" id="stat-avg">—</span>
+        <div class="stat-bar-label">Avg Violent Crimes / 100K</div>
+        <div class="stat-bar-sub">National baseline</div>
+      </div>
+      <div class="stat-bar-item">
+        <span class="stat-bar-val" id="stat-r2" style="color:#93c5fd;">—</span>
+        <div class="stat-bar-label">Best Model R² Score</div>
+        <div class="stat-bar-sub">Random Forest</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── DDM CONTEXT STRIP ── -->
+  <div class="ddm-strip">
+    <div class="container">
+      <div class="ddm-strip-inner">
+        <span class="ddm-pill"><span class="ddm-pill-dot" style="background:#2563eb;"></span>MapReduce Pipeline</span>
+        <span class="ddm-pill"><span class="ddm-pill-dot" style="background:#16a34a;"></span>Federated Learning (FedAvg)</span>
+        <span class="ddm-pill"><span class="ddm-pill-dot" style="background:#f97316;"></span>Distributed Random Forest</span>
+        <span class="ddm-pill"><span class="ddm-pill-dot" style="background:#8b5cf6;"></span>SQLite + MongoDB</span>
+        <span class="ddm-pill"><span class="ddm-pill-dot" style="background:#06b6d4;"></span>Hadoop Streaming</span>
+        <span class="ddm-pill"><span class="ddm-pill-dot" style="background:#ef4444;"></span>KMeans Clustering</span>
+        <span class="ddm-pill"><span class="ddm-pill-dot" style="background:#eab308;"></span>NLP Analysis</span>
+      </div>
+    </div>
+  </div>
+
+<div class="container">
+
+  <!-- ── DDM PIPELINE SECTION ── -->
+  <section class="section">
+    <div class="section-header">
+      <div class="section-label">Architecture</div>
+      <h2 class="section-title">DDM System Pipeline</h2>
+      <p class="section-desc">The platform implements the full distributed data management lifecycle — from raw CSV ingestion through distributed processing to interactive ML-powered prediction.</p>
+    </div>
+
+    <div class="pipeline-strip">
+      <div class="pipeline-step">
+        <div class="pipeline-step-icon">📥</div>
+        <div class="pipeline-step-title">Data Ingestion</div>
+        <div class="pipeline-step-desc">CSV / JSON / XML parsing. Binary I/O. UCI Crime Dataset with 147 features.</div>
+      </div>
+      <div class="pipeline-step">
+        <div class="pipeline-step-icon">🗄️</div>
+        <div class="pipeline-step-title">Storage Layer</div>
+        <div class="pipeline-step-desc">SQLite relational DB + MongoDB document store for flexible schema.</div>
+      </div>
+      <div class="pipeline-step">
+        <div class="pipeline-step-icon">⚙️</div>
+        <div class="pipeline-step-title">MapReduce</div>
+        <div class="pipeline-step-desc">Hadoop Streaming pipeline. Stateless Mapper + aggregating Reducer.</div>
+      </div>
+      <div class="pipeline-step">
+        <div class="pipeline-step-icon">🤖</div>
+        <div class="pipeline-step-title">ML Training</div>
+        <div class="pipeline-step-desc">Distributed RF, CPRN LSTM, Federated FedAvg across partitioned nodes.</div>
+      </div>
+      <div class="pipeline-step">
+        <div class="pipeline-step-icon">📊</div>
+        <div class="pipeline-step-title">Analysis</div>
+        <div class="pipeline-step-desc">EDA, correlation heatmaps, regression & classification benchmarks.</div>
+      </div>
+      <div class="pipeline-step">
+        <div class="pipeline-step-icon">🔮</div>
+        <div class="pipeline-step-title">Prediction API</div>
+        <div class="pipeline-step-desc">Interactive crime rate predictor — real-time inference from 6 models.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── KEY INSIGHTS ── -->
+  <section class="section">
+    <div class="section-header">
+      <div class="section-label">Key Findings</div>
+      <h2 class="section-title">Research Insights</h2>
+      <p class="section-desc">Critical patterns discovered through distributed data analysis and machine learning.</p>
+    </div>
+    <div class="insight-strip">
+      <div class="insight-tile blue">
+        <h4>🔵 Family Structure Dominates</h4>
+        <p>Kids born to never-married parents (30.5% importance) and 2-parent family rate (17.9%) are the strongest crime predictors — outweighing direct economic factors.</p>
+      </div>
+      <div class="insight-tile red">
+        <h4>🔴 DC Leads at 3,048 / 100K</h4>
+        <p>Washington DC averages 3,048 violent crimes per 100K — nearly 5× the national average of 589. Louisiana and South Carolina follow closely.</p>
+      </div>
+      <div class="insight-tile green">
+        <h4>🟢 Income Protective Effect</h4>
+        <p>Communities with $75K+ median income average under 200 violent crimes per 100K — a 70% reduction compared to the lowest-income quartile.</p>
+      </div>
+      <div class="insight-tile orange">
+        <h4>🟡 Poverty Doubles Risk</h4>
+        <p>Communities with >30% poverty rate average 1,100+ violent crimes per 100K — nearly double those with <10% poverty at ~280 per 100K.</p>
+      </div>
+      <div class="insight-tile blue">
+        <h4>📈 MapReduce: Avg Rate 0.238</h4>
+        <p>Hadoop MapReduce pipeline processed 1,994 records and computed an average normalised crime rate of 0.238 — robust to missing/noisy values.</p>
+      </div>
+      <div class="insight-tile green">
+        <h4>🤖 RF Best Model: R² 66.1%</h4>
+        <p>Random Forest with 200 trees achieves R²=0.661, outperforming Gradient Boosting (0.598), Ridge (0.558), and Linear Regression (0.281).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── ML MODELS ── -->
+  <section class="section">
+    <div class="section-header">
+      <div class="section-label">ML Models</div>
+      <h2 class="section-title">Model Performance</h2>
+      <p class="section-desc">Six models trained and benchmarked. <a href="model.html" style="color:var(--accent);">Full breakdown →</a></p>
+    </div>
+    <div class="model-strip">
+      <div class="model-tile"><div class="model-tile-r2" style="color:#2563eb;">66.1%</div><div class="model-tile-name">Random Forest</div></div>
+      <div class="model-tile"><div class="model-tile-r2" style="color:#f97316;">59.8%</div><div class="model-tile-name">Grad. Boosting</div></div>
+      <div class="model-tile"><div class="model-tile-r2" style="color:#8b5cf6;">55.8%</div><div class="model-tile-name">Ridge Reg.</div></div>
+      <div class="model-tile"><div class="model-tile-r2" style="color:#16a34a;">52.1%</div><div class="model-tile-name">SVR (RBF)</div></div>
+      <div class="model-tile"><div class="model-tile-r2" style="color:#06b6d4;">48.9%</div><div class="model-tile-name">Decision Tree</div></div>
+      <div class="model-tile"><div class="model-tile-r2" style="color:#ef4444;">28.1%</div><div class="model-tile-name">Linear Reg.</div></div>
+    </div>
+    <div class="chart-row">
+      <div class="card">
+        <div class="card-header"><div><div class="card-title">R² Comparison — All Models</div><div class="card-subtitle">Horizontal bars, higher = better fit</div></div></div>
+        <div class="chart-body"><canvas id="modelR2Chart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div><div class="card-title">Crime Type Breakdown</div><div class="card-subtitle">Average incidents per 100K population</div></div></div>
+        <div class="chart-body"><canvas id="crimeTypeChart"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── DISTRIBUTION CHARTS ── -->
+  <section class="section">
+    <div class="section-header">
+      <div class="section-label">Dashboard</div>
+      <h2 class="section-title">Crime Distribution Overview</h2>
+      <p class="section-desc">Violent crime rates per 100K population across top states and community risk breakdown.</p>
+    </div>
+    <div class="chart-row">
+      <div class="card">
+        <div class="card-header"><div>
+          <div class="card-title">Top 15 States by Violent Crime Rate</div>
+          <div class="card-subtitle">Colour-coded by severity: Green → Red</div>
+        </div></div>
+        <div class="chart-body"><canvas id="stateChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div>
+          <div class="card-title">Crime Rate Frequency Distribution</div>
+          <div class="card-subtitle">Communities by violent crime intensity band</div>
+        </div></div>
+        <div class="chart-body"><canvas id="histChart"></canvas></div>
+      </div>
+    </div>
+    <div class="chart-row">
+      <div class="card">
+        <div class="card-header"><div>
+          <div class="card-title">Risk Level Summary</div>
+          <div class="card-subtitle">Communities by 4-tier risk classification</div>
+        </div></div>
+        <div style="padding:0 20px 20px; display:flex; align-items:center; gap:24px;">
+          <div style="flex-shrink:0; width:170px; height:170px;"><canvas id="riskChart"></canvas></div>
+          <div style="flex:1;" id="risk-legend"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div>
+          <div class="card-title">Income Quartile vs Crime Rate</div>
+          <div class="card-subtitle">Average violent crimes / 100K by income band</div>
+        </div></div>
+        <div class="chart-body"><canvas id="incomeQuartileChart"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── TOP CITIES ── -->
+  <section class="section">
+    <div class="section-header" style="display:flex;justify-content:space-between;align-items:flex-end;">
+      <div>
+        <div class="section-label">Cities</div>
+        <h2 class="section-title">Highest Crime Rate Communities</h2>
+      </div>
+      <a href="cities.html" class="btn btn-outline btn-sm">View all →</a>
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table class="preview-table" id="top-cities-table">
+          <thead>
+            <tr>
+              <th>#</th><th>Community</th><th>State</th><th>Violent / 100K</th>
+              <th>Murders / 100K</th><th>Robberies / 100K</th><th>Median Income</th><th>Risk</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── ASSIGNMENTS HIGHLIGHT ── -->
+  <section class="section">
+    <div class="section-label">Academic Work</div>
+    <h2 class="section-title">DDM Assignments & Reports</h2>
+    <p class="section-desc">Lab experiments and theoretical studies submitted as part of the Distributed Data Management course.</p>
+
+    <div class="asgn-highlight">
+      <div>
+        <div class="asgn-hl-label">📋 Course Assignment Portfolio</div>
+        <div class="asgn-hl-title">4 Assignments — 2 Lab + 2 Theory</div>
+        <div class="asgn-hl-desc">
+          Covers the full DDM curriculum: data format parsing, binary I/O, SQL & NoSQL databases, Hadoop MapReduce pipelines, applied ML (regression, classification, clustering, NLP), and theoretical studies on Generative AI, Deepfakes, Federated Learning, and Distributed ML architectures.
+        </div>
+        <div class="asgn-hl-tags">
+          <span class="asgn-hl-tag">MapReduce</span>
+          <span class="asgn-hl-tag">Federated Learning</span>
+          <span class="asgn-hl-tag">Hadoop</span>
+          <span class="asgn-hl-tag">Generative AI</span>
+          <span class="asgn-hl-tag">Deepfakes</span>
+          <span class="asgn-hl-tag">KMeans</span>
+          <span class="asgn-hl-tag">Distributed RF</span>
+          <span class="asgn-hl-tag">NLP</span>
+        </div>
+      </div>
+      <div class="asgn-hl-actions">
+        <a href="assignments.html" class="btn-hero-primary" style="justify-content:center;">View All Assignments →</a>
+        <a href="assignments.html#detail-lab2" class="btn-hero-outline" style="justify-content:center;">MapReduce Lab →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── EXPLORE FEATURES ── -->
+  <section class="section" style="border-bottom:none;">
+    <div class="section-label">Explore</div>
+    <h2 class="section-title">Platform Features</h2>
+    <div class="nav-cards">
+      <a href="cities.html" class="nav-card">
+        <div class="nav-card-icon" style="background:rgba(29,78,216,0.08);">🏙️</div>
+        <div class="nav-card-title">City Explorer</div>
+        <div class="nav-card-desc">Search and filter 1,994 US communities. View detailed crime breakdowns, demographics and risk profiles.</div>
+        <div class="nav-card-link">Browse Cities →</div>
+      </a>
+      <a href="analysis.html" class="nav-card">
+        <div class="nav-card-icon" style="background:rgba(16,185,129,0.08);">📊</div>
+        <div class="nav-card-title">Deep Analysis</div>
+        <div class="nav-card-desc">Scatter plots, feature correlation heatmap, poverty vs crime relationships and state-level comparisons.</div>
+        <div class="nav-card-link">Explore Analysis →</div>
+      </a>
+      <a href="predict.html" class="nav-card">
+        <div class="nav-card-icon" style="background:rgba(245,158,11,0.08);">🔮</div>
+        <div class="nav-card-title">Crime Predictor</div>
+        <div class="nav-card-desc">Input community socioeconomic parameters. Get instant crime rate predictions from Random Forest and 5 other models.</div>
+        <div class="nav-card-link">Run Prediction →</div>
+      </a>
+      <a href="model.html" class="nav-card">
+        <div class="nav-card-icon" style="background:rgba(139,92,246,0.08);">🤖</div>
+        <div class="nav-card-title">ML Models</div>
+        <div class="nav-card-desc">Compare 6 machine learning models. View actual vs predicted charts, error distributions and feature importance.</div>
+        <div class="nav-card-link">View Models →</div>
+      </a>
+      <a href="assignments.html" class="nav-card">
+        <div class="nav-card-icon" style="background:rgba(6,182,212,0.08);">📋</div>
+        <div class="nav-card-title">Assignments</div>
+        <div class="nav-card-desc">Lab reports covering MapReduce, parsing, ML pipelines, Hadoop, Federated Learning, Generative AI, and Deepfakes.</div>
+        <div class="nav-card-link">View Reports →</div>
+      </a>
+      <a href="model.html#features" class="nav-card">
+        <div class="nav-card-icon" style="background:rgba(239,68,68,0.08);">⚙️</div>
+        <div class="nav-card-title">Feature Importance</div>
+        <div class="nav-card-desc">Understand what drives crime predictions in our Random Forest model — ranked by importance across 20 engineered features.</div>
+        <div class="nav-card-link">View Features →</div>
+      </a>
+    </div>
+  </section>
+
+</div>
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div class="nav-brand" style="margin-bottom:8px;">
+          <div class="brand-mark">DDM</div>
+          <span>CrimeSight</span>
+        </div>
+        <p>A Distributed Data Management project applying ML, MapReduce, and federated learning to crime prediction. NIT Karnataka · M.Tech CSE · 2025–2026.</p>
+      </div>
+      <div class="footer-links" style="flex-direction:column;gap:8px;">
+        <a href="index.html">Overview</a>
+        <a href="analysis.html">Analysis</a>
+        <a href="cities.html">Cities</a>
+        <a href="predict.html">Predict</a>
+        <a href="model.html">Model</a>
+        <a href="assignments.html">Assignments</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>CrimeSight · Shubham Debnath · 252CS029 · NIT Karnataka · DDM 2025–2026</span>
+      <span>Random Forest R² = 0.661 · 1,994 Communities · 46 States</span>
+    </div>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const s = DATA.stats;
+  animateCount('stat-communities', s.total_communities);
+  animateCount('stat-states', s.total_states);
+  animateCount('stat-avg', s.avg_violent, 1);
+  document.getElementById('stat-r2').textContent = (s.rf_r2 * 100).toFixed(1) + '%';
+
+  // Chart defaults adjusted for gray theme
+  const GRAY = { ...CHART_DEFAULTS };
+
+  new Chart(document.getElementById('modelR2Chart'), {
+    type: 'bar',
+    data: {
+      labels: ['Random Forest','Gradient Boosting','Ridge Regression','SVR (RBF)','Decision Tree','Linear Reg.'],
+      datasets: [{ data: [0.661, 0.598, 0.558, 0.521, 0.489, 0.281],
+        backgroundColor: ['#2563eb','#f97316','#8b5cf6','#16a34a','#06b6d4','#ef4444'],
+        borderRadius: 5 }]
+    },
+    options: { ...GRAY, indexAxis: 'y',
+      plugins: { ...GRAY.plugins, legend: { display: false } },
+      scales: { x: { ...GRAY.scales.x, min:0, max:1,
+        ticks: { ...GRAY.scales.x.ticks, callback: v=>(v*100).toFixed(0)+'%' }},
+        y: { ...GRAY.scales.y }}}
+  });
+
+  new Chart(document.getElementById('crimeTypeChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Burglary','Larceny','Auto Theft','Assault','Robbery','Murder/Rape'],
+      datasets: [{ data: [1210, 4908, 427, 310, 195, 22],
+        backgroundColor: ['#2563eb','#0ea5e9','#6366f1','#f97316','#ef4444','#8b5cf6'],
+        borderWidth: 2, borderColor: '#fff' }]
+    },
+    options: { ...GRAY, cutout:'62%',
+      plugins: { legend: { position:'right', labels:{ color:'#6b7280', font:{size:12,family:'DM Sans'}, padding:12 }}}}
+  });
+
+  const sd = DATA.states.slice(0, 15);
+  new Chart(document.getElementById('stateChart'), {
+    type: 'bar',
+    data: {
+      labels: sd.map(d=>d.state),
+      datasets: [{ data: sd.map(d=>d.ViolentCrimesPerPop),
+        backgroundColor: sd.map(d=>{
+          const v = d.ViolentCrimesPerPop;
+          if(v>1500) return '#ef4444'; if(v>800) return '#f97316';
+          if(v>400) return '#eab308'; return '#22c55e';
+        }), borderRadius:4 }]
+    },
+    options: { ...GRAY, indexAxis:'y',
+      plugins: { legend:{display:false} },
+      scales: { x: { ...GRAY.scales.x }, y: { ...GRAY.scales.y, ticks:{...GRAY.scales.y.ticks,font:{size:11,family:'DM Mono'}}}}}
+  });
+
+  const hist = DATA.histogram;
+  new Chart(document.getElementById('histChart'), {
+    type: 'bar',
+    data: { labels: hist.map(h=>h.bin),
+      datasets: [{ data: hist.map(h=>h.count),
+        backgroundColor: hist.map((_,i)=>{
+          const g=['#22c55e','#84cc16','#eab308','#f97316','#ef4444'];
+          return g[Math.min(Math.floor(i/(hist.length/g.length)),4)]+'cc';
+        }), borderRadius:2 }]
+    },
+    options: { ...GRAY, plugins:{legend:{display:false}},
+      scales: { x:{...GRAY.scales.x,ticks:{...GRAY.scales.x.ticks,maxTicksLimit:10,font:{size:10}}},
+        y:{...GRAY.scales.y}}}
+  });
+
+  const cities = DATA.cities;
+  const riskCounts = {Low:0,Medium:0,High:0,Critical:0};
+  cities.forEach(c=>riskCounts[c.risk]++);
+  new Chart(document.getElementById('riskChart'), {
+    type: 'doughnut',
+    data: { labels:Object.keys(riskCounts),
+      datasets:[{ data:Object.values(riskCounts),
+        backgroundColor:['#22c55e','#eab308','#f97316','#ef4444'],
+        borderWidth:2, borderColor:'#fff' }]
+    },
+    options: { ...GRAY, cutout:'62%', plugins:{legend:{display:false}} }
+  });
+
+  const riskColors = {Low:'#22c55e',Medium:'#eab308',High:'#f97316',Critical:'#ef4444'};
+  const total = cities.length;
+  document.getElementById('risk-legend').innerHTML = Object.entries(riskCounts).map(([k,v])=>
+    `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f1f5f9;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="width:9px;height:9px;border-radius:50%;background:${riskColors[k]};display:inline-block;"></span>
+        <span style="font-size:13px;color:#4b5563;">${k} Risk</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:13px;font-weight:600;color:#111827;">${v}</span>
+        <span style="font-size:11px;color:#9ca3af;">${(v/total*100).toFixed(0)}%</span>
+      </div>
+    </div>`
+  ).join('');
+
+  const validCities = cities.filter(c=>c.medIncome&&c.ViolentCrimesPerPop);
+  validCities.sort((a,b)=>a.medIncome-b.medIncome);
+  const qSize = Math.floor(validCities.length/4);
+  const quartileAvgs = [0,1,2,3].map(i=>{
+    const slice = validCities.slice(i*qSize,(i+1)*qSize);
+    return slice.reduce((s,c)=>s+c.ViolentCrimesPerPop,0)/slice.length;
+  });
+  new Chart(document.getElementById('incomeQuartileChart'), {
+    type:'bar',
+    data:{ labels:['Q1 Low\n(<$25K)','Q2 Lower-Mid\n($25-40K)','Q3 Upper-Mid\n($40-60K)','Q4 High\n(>$60K)'],
+      datasets:[{ label:'Avg Violent/100K', data:quartileAvgs.map(v=>v.toFixed(0)),
+        backgroundColor:['#ef4444','#f97316','#eab308','#22c55e'], borderRadius:6 }]
+    },
+    options:{ ...GRAY, plugins:{...GRAY.plugins,legend:{display:false}},
+      scales:{ x:{...GRAY.scales.x}, y:{...GRAY.scales.y}}}
+  });
+
+  const topCities = [...cities].sort((a,b)=>b.ViolentCrimesPerPop-a.ViolentCrimesPerPop).slice(0,12);
+  document.querySelector('#top-cities-table tbody').innerHTML = topCities.map((c,i)=>
+    `<tr>
+      <td style="color:#9ca3af;font-size:12px;font-family:var(--font-mono);">${String(i+1).padStart(2,'0')}</td>
+      <td style="font-weight:500;">${c.communityname}</td>
+      <td><span class="state-badge">${c.state}</span></td>
+      <td style="font-weight:600;color:${c.ViolentCrimesPerPop>1500?'#ef4444':c.ViolentCrimesPerPop>800?'#f97316':'#111827'};">${c.ViolentCrimesPerPop.toFixed(0)}</td>
+      <td>${c.murdPerPop.toFixed(1)}</td>
+      <td>${c.robbbPerPop.toFixed(0)}</td>
+      <td>$${c.medIncome?c.medIncome.toLocaleString():'—'}</td>
+      <td>${riskBadge(c.risk)}</td>
+    </tr>`
+  ).join('');
+});
+</script>
+</body>
+</html>

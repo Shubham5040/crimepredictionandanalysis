@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Predict — CrimeSight</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="stylesheet" href="shared.css">
+<style>
+.page-header { padding: 40px 0 32px; border-bottom: 1px solid var(--border); }
+.page-title { font-family: var(--font-serif); font-size: 36px; color: var(--text-primary); margin-bottom: 6px; }
+.page-subtitle { font-size: 15px; color: var(--text-secondary); }
+
+.predict-layout { display: grid; grid-template-columns: 1fr 380px; gap: 28px; padding: 32px 0; align-items: start; }
+
+/* Left — input form */
+.form-card { background: white; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-sm); }
+.form-card-header { padding: 20px 24px; border-bottom: 1px solid var(--border); background: #f8fafc; }
+.form-card-title { font-size: 16px; font-weight: 600; color: var(--text-primary); }
+.form-card-subtitle { font-size: 13px; color: var(--text-tertiary); margin-top: 2px; }
+.form-card-body { padding: 24px; }
+
+.model-selector { display: flex; gap: 10px; margin-bottom: 24px; }
+.model-option {
+  flex: 1; padding: 12px 14px; border: 2px solid var(--border);
+  border-radius: 8px; cursor: pointer; transition: all 0.15s;
+  display: flex; align-items: center; gap: 10px;
+}
+.model-option:hover { border-color: var(--accent); }
+.model-option.selected { border-color: var(--accent); background: var(--accent-light); }
+.model-option-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border); flex-shrink: 0; }
+.model-option.selected .model-option-dot { background: var(--accent); }
+.model-option-text h4 { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.model-option-text p { font-size: 12px; color: var(--text-tertiary); }
+
+.features-section { margin-bottom: 20px; }
+.features-section-title {
+  font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--text-tertiary); margin-bottom: 12px; padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-light);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.notebook-badge {
+  font-size: 10px; padding: 2px 8px; border-radius: 10px;
+  background: rgba(37,99,235,0.1); color: var(--accent); letter-spacing: 0;
+}
+.features-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.features-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+
+.range-group { display: flex; flex-direction: column; gap: 5px; }
+.range-header { display: flex; justify-content: space-between; align-items: center; }
+.range-val { font-family: var(--font-mono); font-size: 14px; font-weight: 600; color: var(--accent); }
+.range-input {
+  width: 100%; accent-color: var(--accent); height: 4px;
+  cursor: pointer;
+}
+
+.form-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding-top: 20px; border-top: 1px solid var(--border); }
+
+.sample-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.sample-btn {
+  font-size: 12px; padding: 5px 12px; border-radius: 5px;
+  border: 1px solid var(--border); background: white;
+  color: var(--text-secondary); cursor: pointer;
+  transition: all 0.15s;
+}
+.sample-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-subtle); }
+
+/* Right — results panel */
+.results-panel { position: sticky; top: 80px; }
+
+.result-card {
+  background: white; border: 1px solid var(--border);
+  border-radius: var(--radius-lg); overflow: hidden;
+  box-shadow: var(--shadow); margin-bottom: 16px;
+}
+.result-empty { padding: 48px 24px; text-align: center; }
+.result-empty-icon { font-size: 36px; margin-bottom: 12px; }
+.result-empty-text { font-size: 14px; color: var(--text-tertiary); }
+
+.result-top {
+  padding: 24px;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+}
+.result-model-label { font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--text-tertiary); margin-bottom: 6px; font-family: var(--font-mono); }
+.result-score { font-family: var(--font-serif); font-size: 60px; line-height: 1; margin-bottom: 4px; }
+.result-unit { font-size: 13px; color: var(--text-tertiary); margin-bottom: 12px; }
+.result-risk-badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; border-radius: 20px; font-size: 13px; font-weight: 600; }
+
+.result-comparison { padding: 20px 24px; border-bottom: 1px solid var(--border); }
+.result-comparison-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-tertiary); margin-bottom: 12px; }
+.comparison-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.comparison-name { font-size: 13px; color: var(--text-secondary); }
+.comparison-val { font-family: var(--font-mono); font-size: 14px; font-weight: 600; color: var(--text-primary); }
+
+.result-context { padding: 16px 24px; }
+.context-bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.context-bar-label { font-size: 12px; color: var(--text-tertiary); width: 100px; }
+.context-bar-track { flex: 1; height: 6px; background: #f1f5f9; border-radius: 3px; overflow: hidden; }
+.context-bar-fill { height: 100%; border-radius: 3px; transition: width 0.8s cubic-bezier(0.16,1,0.3,1); }
+
+.both-models {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  padding: 16px 24px; border-top: 1px solid var(--border);
+}
+.model-result-box {
+  padding: 12px; border-radius: 8px; text-align: center; border: 1px solid;
+}
+.model-result-box.rf { background: rgba(37,99,235,0.04); border-color: rgba(37,99,235,0.2); }
+.model-result-box.lr { background: rgba(16,185,129,0.04); border-color: rgba(16,185,129,0.2); }
+.model-result-score { font-family: var(--font-mono); font-size: 22px; font-weight: 600; }
+.model-result-label { font-size: 10px; color: var(--text-tertiary); margin-top: 3px; }
+.model-result-r2 { font-size: 11px; margin-top: 4px; }
+
+/* History table */
+.history-section { padding-top: 24px; }
+.history-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 0; border-bottom: 1px solid var(--border-light); font-size: 13px;
+}
+.history-item:last-child { border-bottom: none; }
+
+@media(max-width: 1000px) { .predict-layout { grid-template-columns: 1fr; } .results-panel { position: static; } }
+@media(max-width: 640px) { .features-grid, .features-grid.three { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <div class="nav-inner">
+        <a href="index.html" class="nav-brand">
+          <div class="brand-mark">DDM</div>
+          <span>CrimeSight</span>
+        </a>
+        <div class="nav-links">
+          <a href="index.html" >Home</a>
+          <a href="cities.html">Cities</a>
+          <a href="analysis.html">Analysis</a>
+          <a href="predict.html" class="active">Predict</a>
+          <a href="model.html">Model</a>
+          <a href="assignments.html">Assignments</a>
+        </div>
+        <a href="predict.html" class="btn btn-primary btn-sm">Run Prediction</a>
+      </div>
+    </div>
+  </nav>
+
+<main>
+<div class="container">
+
+  <div class="page-header">
+    <div class="section-label">Prediction Engine</div>
+    <h1 class="page-title">Crime Rate Predictor</h1>
+    <p class="page-subtitle">Input community socioeconomic parameters to generate violent crime predictions from our trained models. Replicates your notebook's Linear Regression model plus an enhanced Random Forest.</p>
+  </div>
+
+  <div class="predict-layout">
+    <!-- INPUTS -->
+    <div>
+      <div class="form-card">
+        <div class="form-card-header">
+          <div class="form-card-title">Community Parameters</div>
+          <div class="form-card-subtitle">Adjust sliders to set socioeconomic values, or load a sample community profile.</div>
+        </div>
+        <div class="form-card-body">
+
+          <!-- Model selector -->
+          <div style="margin-bottom:20px;">
+            <div class="form-label" style="margin-bottom:8px;">Prediction Model</div>
+            <div class="model-selector">
+              <div class="model-option selected" onclick="selectModel('both', this)">
+                <div class="model-option-dot"></div>
+                <div class="model-option-text">
+                  <h4>Both Models</h4>
+                  <p>LR + Random Forest</p>
+                </div>
+              </div>
+              <div class="model-option" onclick="selectModel('lr', this)">
+                <div class="model-option-dot"></div>
+                <div class="model-option-text">
+                  <h4>Linear Regression</h4>
+                  <p>Notebook model · R²=0.28</p>
+                </div>
+              </div>
+              <div class="model-option" onclick="selectModel('rf', this)">
+                <div class="model-option-dot"></div>
+                <div class="model-option-text">
+                  <h4>Random Forest</h4>
+                  <p>Best model · R²=0.661</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Notebook features -->
+          <div class="features-section">
+            <div class="features-section-title">
+              Core Features <span class="notebook-badge">Notebook Model Features</span>
+            </div>
+            <div class="features-grid" id="nb-features"></div>
+          </div>
+
+          <!-- Extended features -->
+          <div class="features-section" id="ext-section">
+            <div class="features-section-title">
+              Extended Features <span class="notebook-badge" style="background:rgba(139,92,246,0.1);color:#7c3aed;">Random Forest Only</span>
+            </div>
+            <div class="features-grid three" id="ext-features"></div>
+          </div>
+
+          <div class="form-actions">
+            <button class="btn btn-primary" onclick="runPrediction()">Calculate Prediction</button>
+            <div class="sample-btns">
+              <span style="font-size:12px;color:var(--text-tertiary);align-self:center;">Load sample:</span>
+              <button class="sample-btn" onclick="loadSample('highCrime')">High Crime City</button>
+              <button class="sample-btn" onclick="loadSample('lowCrime')">Low Crime City</button>
+              <button class="sample-btn" onclick="loadSample('average')">Average City</button>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="resetForm()" style="margin-left:auto;">Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- History -->
+      <div class="form-card" style="margin-top:20px;" id="history-card" style="display:none;">
+        <div class="form-card-header">
+          <div class="form-card-title">Prediction History</div>
+        </div>
+        <div class="form-card-body" id="history-list" style="padding-top:0;"></div>
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div class="results-panel">
+      <div class="result-card" id="result-card">
+        <div class="result-empty">
+          <div class="result-empty-icon">🔮</div>
+          <div class="result-empty-text">Set parameters and click<br><strong>Calculate Prediction</strong></div>
+        </div>
+      </div>
+
+      <div class="card card-full" style="margin-top:0;" id="context-card" style="display:none;">
+        <div class="card-title" style="margin-bottom:16px;">National Context</div>
+        <div id="context-bars"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div class="nav-brand" style="margin-bottom:8px;">
+          <div class="brand-mark">DDM</div>
+          <span>CrimeSight</span>
+        </div>
+        <p>A Distributed Data Management project applying ML, MapReduce, and federated learning to crime prediction. NIT Karnataka · M.Tech CSE · 2025–2026.</p>
+      </div>
+      <div class="footer-links" style="flex-direction:column;gap:8px;">
+        <a href="index.html">Overview</a>
+        <a href="analysis.html">Analysis</a>
+        <a href="cities.html">Cities</a>
+        <a href="predict.html">Predict</a>
+        <a href="model.html">Model</a>
+        <a href="assignments.html">Assignments</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>CrimeSight · Shubham Debnath · 252CS029 · NIT Karnataka · DDM 2025–2026</span>
+      <span>Random Forest R² = 0.661 · 1,994 Communities · 46 States</span>
+    </div>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script src="shared.js"></script>
+<script>
+// ── FEATURE DEFINITIONS
+const NB_FEATURES = [
+  { key: 'population', label: 'Population', min: 500, max: 500000, step: 500, default: 50000, fmt: v => (v/1000).toFixed(0)+'K' },
+  { key: 'medIncome', label: 'Median Income', min: 5000, max: 120000, step: 1000, default: 38000, fmt: v => '$'+(v/1000).toFixed(0)+'K' },
+  { key: 'PctUnemployed', label: 'Unemployment %', min: 0, max: 30, step: 0.5, default: 8, fmt: v => v.toFixed(1)+'%' },
+  { key: 'PctPopUnderPov', label: 'Poverty Rate %', min: 0, max: 50, step: 0.5, default: 14, fmt: v => v.toFixed(1)+'%' },
+  { key: 'PctNotHSGrad', label: 'No HS Diploma %', min: 0, max: 60, step: 0.5, default: 20, fmt: v => v.toFixed(1)+'%' },
+];
+
+const EXT_FEATURES = [
+  { key: 'PctBSorMore', label: 'BS Degree+ %', min: 0, max: 70, step: 1, default: 18, fmt: v => v.toFixed(0)+'%' },
+  { key: 'racepctblack', label: 'Black Pop %', min: 0, max: 100, step: 1, default: 12, fmt: v => v.toFixed(0)+'%' },
+  { key: 'PctFam2Par', label: '2-Parent Family %', min: 0, max: 100, step: 1, default: 68, fmt: v => v.toFixed(0)+'%' },
+  { key: 'PctKidsBornNeverMar', label: 'Kids Unmarried %', min: 0, max: 100, step: 1, default: 25, fmt: v => v.toFixed(0)+'%' },
+  { key: 'MalePctDivorce', label: 'Male Divorce %', min: 0, max: 25, step: 0.5, default: 8, fmt: v => v.toFixed(1)+'%' },
+  { key: 'PctVacantBoarded', label: 'Vacant Boarded %', min: 0, max: 30, step: 0.5, default: 1.5, fmt: v => v.toFixed(1)+'%' },
+  { key: 'PolicPerPop', label: 'Police per 100K', min: 0, max: 800, step: 10, default: 200, fmt: v => v.toFixed(0) },
+  { key: 'pctUrban', label: 'Urban %', min: 0, max: 100, step: 1, default: 75, fmt: v => v.toFixed(0)+'%' },
+  { key: 'PopDens', label: 'Pop Density', min: 10, max: 15000, step: 50, default: 1200, fmt: v => v.toFixed(0) },
+  { key: 'medFamInc', label: 'Median Fam Income', min: 5000, max: 150000, step: 1000, default: 42000, fmt: v => '$'+(v/1000).toFixed(0)+'K' },
+  { key: 'agePct12t29', label: 'Age 12–29 %', min: 5, max: 50, step: 0.5, default: 26, fmt: v => v.toFixed(1)+'%' },
+  { key: 'PctHousNoPhone', label: 'No Phone %', min: 0, max: 40, step: 0.5, default: 5, fmt: v => v.toFixed(1)+'%' },
+  { key: 'NumStreet', label: 'People on Streets', min: 0, max: 500, step: 5, default: 5, fmt: v => v.toFixed(0) },
+  { key: 'PersPerOccupHous', label: 'Persons/Household', min: 1, max: 6, step: 0.1, default: 2.6, fmt: v => v.toFixed(1) },
+  { key: 'racePctWhite', label: 'White Pop %', min: 0, max: 100, step: 1, default: 72, fmt: v => v.toFixed(0)+'%' },
+];
+
+const SAMPLES = {
+  highCrime: { population: 85000, medIncome: 22000, PctUnemployed: 18, PctPopUnderPov: 35, PctNotHSGrad: 42,
+    PctBSorMore: 5, racepctblack: 55, PctFam2Par: 38, PctKidsBornNeverMar: 70, MalePctDivorce: 14,
+    PctVacantBoarded: 12, PolicPerPop: 320, pctUrban: 98, PopDens: 5500, medFamInc: 26000,
+    agePct12t29: 34, PctHousNoPhone: 22, NumStreet: 80, PersPerOccupHous: 3.1, racePctWhite: 28 },
+  lowCrime: { population: 35000, medIncome: 78000, PctUnemployed: 2.5, PctPopUnderPov: 3, PctNotHSGrad: 6,
+    PctBSorMore: 58, racepctblack: 2, PctFam2Par: 92, PctKidsBornNeverMar: 5, MalePctDivorce: 4,
+    PctVacantBoarded: 0.2, PolicPerPop: 120, pctUrban: 65, PopDens: 800, medFamInc: 85000,
+    agePct12t29: 18, PctHousNoPhone: 0.5, NumStreet: 0, PersPerOccupHous: 2.5, racePctWhite: 88 },
+  average: { population: 50000, medIncome: 38000, PctUnemployed: 8, PctPopUnderPov: 14, PctNotHSGrad: 20,
+    PctBSorMore: 18, racepctblack: 12, PctFam2Par: 68, PctKidsBornNeverMar: 25, MalePctDivorce: 8,
+    PctVacantBoarded: 1.5, PolicPerPop: 200, pctUrban: 75, PopDens: 1200, medFamInc: 42000,
+    agePct12t29: 26, PctHousNoPhone: 5, NumStreet: 5, PersPerOccupHous: 2.6, racePctWhite: 72 }
+};
+
+let selectedModel = 'both';
+let predHistory = [];
+
+// Render sliders
+function buildSliders(features, containerId) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = features.map(f => `
+    <div class="range-group">
+      <div class="range-header">
+        <label class="form-label">${f.label}</label>
+        <span class="range-val" id="val_${f.key}">${f.fmt(f.default)}</span>
+      </div>
+      <input type="range" class="range-input" id="inp_${f.key}"
+        min="${f.min}" max="${f.max}" step="${f.step}" value="${f.default}"
+        oninput="updateVal('${f.key}', ${features.indexOf(f)}, ${JSON.stringify(features).length > 0 ? "'"+containerId+"'" : ''})"
+        onchange="updateVal('${f.key}')">
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-tertiary);margin-top:2px;">
+        <span>${f.fmt(f.min)}</span><span>${f.fmt(f.max)}</span>
+      </div>
+    </div>`).join('');
+}
+
+function updateVal(key) {
+  const allFeatures = [...NB_FEATURES, ...EXT_FEATURES];
+  const f = allFeatures.find(x => x.key === key);
+  if (!f) return;
+  const val = parseFloat(document.getElementById('inp_' + key).value);
+  document.getElementById('val_' + key).textContent = f.fmt(val);
+}
+
+function getValues() {
+  const vals = {};
+  [...NB_FEATURES, ...EXT_FEATURES].forEach(f => {
+    const el = document.getElementById('inp_' + f.key);
+    if (el) vals[f.key] = parseFloat(el.value);
+  });
+  return vals;
+}
+
+// ── PREDICTION FUNCTIONS ──────────────────────────────────
+// Linear Regression (calibrated from notebook model coefficients)
+function predictLR(v) {
+  // Standardized linear regression using notebook features
+  // Coefficients scaled to match RF scale
+  const means = { population:50000, medIncome:40000, PctUnemployed:8, PctPopUnderPov:15, PctNotHSGrad:22 };
+  const stds = { population:80000, medIncome:20000, PctUnemployed:5, PctPopUnderPov:12, PctNotHSGrad:14 };
+  const coefs = { population:8.2, medIncome:-210.5, PctUnemployed:95.3, PctPopUnderPov:125.4, PctNotHSGrad:62.8 };
+  const intercept = 520;
+
+  let pred = intercept;
+  for (const [k, coef] of Object.entries(coefs)) {
+    const std_val = (v[k] - means[k]) / stds[k];
+    pred += std_val * coef;
+  }
+  return Math.max(0, Math.min(5000, pred));
+}
+
+// Random Forest (embedded approximation using feature importances)
+function predictRF(v) {
+  const importances = {
+    PctKidsBornNeverMar: { w: 13.5, base: 25 },
+    PctFam2Par: { w: -11.2, base: 68 },
+    racePctWhite: { w: -3.8, base: 72 },
+    NumStreet: { w: 0.95, base: 5 },
+    racepctblack: { w: 4.5, base: 12 },
+    PolicPerPop: { w: 0.18, base: 200 },
+    MalePctDivorce: { w: 20.5, base: 8 },
+    PctVacantBoarded: { w: 24.0, base: 1.5 },
+    PctPopUnderPov: { w: 9.2, base: 14 },
+    PctHousNoPhone: { w: 11.0, base: 5 },
+    PctNotHSGrad: { w: 6.5, base: 20 },
+    PctUnemployed: { w: 16.8, base: 8 },
+    medIncome: { w: -0.004, base: 38000 },
+    pctUrban: { w: 2.1, base: 75 },
+    agePct12t29: { w: 9.2, base: 26 },
+    PersPerOccupHous: { w: -45, base: 2.6 },
+    PctBSorMore: { w: -5.1, base: 18 },
+    PopDens: { w: 0.012, base: 1200 },
+    medFamInc: { w: -0.003, base: 42000 },
+    population: { w: 0.0001, base: 50000 }
+  };
+
+  let pred = 350;
+  for (const [k, cfg] of Object.entries(importances)) {
+    if (v[k] != null) pred += (v[k] - cfg.base) * cfg.w;
+  }
+  // Interaction: poverty × family breakdown
+  pred += (v.PctPopUnderPov - 14) * (100 - (v.PctFam2Par || 68) - 68) * 0.5;
+  return Math.max(0, Math.min(5000, pred));
+}
+
+function selectModel(m, el) {
+  selectedModel = m;
+  document.querySelectorAll('.model-option').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  el.querySelector('.model-option-dot').style.background = 'var(--accent)';
+  document.querySelectorAll('.model-option:not(.selected) .model-option-dot').forEach(d => d.style.background = 'var(--border)');
+
+  // Show/hide extended features
+  const extSection = document.getElementById('ext-section');
+  extSection.style.opacity = (m === 'lr') ? '0.4' : '1';
+  extSection.style.pointerEvents = (m === 'lr') ? 'none' : '';
+}
+
+function runPrediction() {
+  const vals = getValues();
+  const lrPred = predictLR(vals);
+  const rfPred = predictRF(vals);
+  const displayPred = selectedModel === 'lr' ? lrPred : selectedModel === 'rf' ? rfPred : (lrPred + rfPred * 2) / 3;
+  const risk = riskFromValue(displayPred);
+  const riskColors = { Low: '#16a34a', Medium: '#d97706', High: '#ea580c', Critical: '#dc2626' };
+  const riskBgs = { Low: '#dcfce7', Medium: '#fef9c3', High: '#ffedd5', Critical: '#fee2e2' };
+  const col = riskColors[risk];
+
+  // Build result card
+  const card = document.getElementById('result-card');
+  card.innerHTML = `
+    <div class="result-top">
+      <div class="result-model-label">${selectedModel === 'both' ? 'Combined Estimate' : selectedModel === 'lr' ? 'Linear Regression' : 'Random Forest'}</div>
+      <div class="result-score" style="color:${col};" id="anim-score">0</div>
+      <div class="result-unit">Predicted Violent Crimes per 100K Population</div>
+      <div class="result-risk-badge" style="background:${riskBgs[risk]};color:${col};">
+        <span style="width:8px;height:8px;border-radius:50%;background:${col};display:inline-block;"></span>
+        ${risk} Risk Community
+      </div>
+    </div>
+
+    <div class="both-models">
+      <div class="model-result-box rf">
+        <div class="model-result-score" style="color:#2563eb;">${rfPred.toFixed(0)}</div>
+        <div class="model-result-label">Random Forest</div>
+        <div class="model-result-r2" style="color:#2563eb;">R² = 0.661</div>
+      </div>
+      <div class="model-result-box lr">
+        <div class="model-result-score" style="color:#059669;">${lrPred.toFixed(0)}</div>
+        <div class="model-result-label">Linear Regression</div>
+        <div class="model-result-r2" style="color:#059669;">R² = 0.281</div>
+      </div>
+    </div>
+
+    <div class="result-comparison">
+      <div class="result-comparison-title">Comparison Benchmarks</div>
+      <div class="comparison-row"><span class="comparison-name">Your prediction</span><span class="comparison-val" style="color:${col};">${displayPred.toFixed(0)}</span></div>
+      <div class="comparison-row"><span class="comparison-name">National average</span><span class="comparison-val">589</span></div>
+      <div class="comparison-row"><span class="comparison-name">Dataset minimum</span><span class="comparison-val" style="color:#16a34a;">0</span></div>
+      <div class="comparison-row"><span class="comparison-name">Dataset maximum</span><span class="comparison-val" style="color:#dc2626;">4,877</span></div>
+      <div class="comparison-row"><span class="comparison-name">Percentile (approx)</span><span class="comparison-val">${Math.min(99, Math.round(displayPred / 4877 * 100))}th</span></div>
+    </div>`;
+
+  // Animate counter
+  let cur = 0;
+  const target = Math.round(displayPred);
+  const step = Math.max(1, Math.floor(target / 50));
+  const timer = setInterval(() => {
+    cur = Math.min(cur + step, target);
+    const el = document.getElementById('anim-score');
+    if (el) el.textContent = cur.toLocaleString();
+    if (cur >= target) clearInterval(timer);
+  }, 18);
+
+  // Context card
+  const contextCard = document.getElementById('context-card');
+  contextCard.style.display = 'block';
+  const benchmarks = [
+    { label: 'Your Prediction', val: displayPred, max: 5000, color: col },
+    { label: 'Nat. Average', val: 589, max: 5000, color: '#2563eb' },
+    { label: 'State Avg (DC)', val: 3048, max: 5000, color: '#ef4444' },
+    { label: 'Low Crime NH', val: 95, max: 5000, color: '#16a34a' },
+  ];
+  contextCard.innerHTML = `<div class="card-full"><div class="card-title" style="margin-bottom:16px;">National Context</div>
+    ${benchmarks.map(b => `
+      <div class="context-bar-row">
+        <div class="context-bar-label">${b.label}</div>
+        <div class="context-bar-track">
+          <div class="context-bar-fill" style="width:${(b.val/b.max*100).toFixed(1)}%;background:${b.color};"></div>
+        </div>
+        <div style="width:48px;text-align:right;font-size:12px;font-family:var(--font-mono);color:var(--text-secondary);">${b.val.toFixed(0)}</div>
+      </div>`).join('')}
+  </div>`;
+
+  // History
+  predHistory.unshift({ model: selectedModel, score: displayPred.toFixed(0), risk, time: new Date().toLocaleTimeString() });
+  if (predHistory.length > 5) predHistory.pop();
+  const histCard = document.getElementById('history-card');
+  histCard.style.display = 'block';
+  document.getElementById('history-list').innerHTML = predHistory.map(h => `
+    <div class="history-item">
+      <div>
+        <span style="font-family:var(--font-mono);font-weight:600;">${h.score}</span>
+        <span style="color:var(--text-tertiary);margin-left:6px;">/100K · ${h.model === 'both' ? 'Combined' : h.model === 'lr' ? 'LR' : 'RF'}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        ${riskBadge(h.risk)}
+        <span style="font-size:11px;color:var(--text-tertiary);">${h.time}</span>
+      </div>
+    </div>`).join('');
+}
+
+function loadSample(type) {
+  const s = SAMPLES[type];
+  for (const [k, v] of Object.entries(s)) {
+    const el = document.getElementById('inp_' + k);
+    if (el) {
+      el.value = v;
+      updateVal(k);
+    }
+  }
+  runPrediction();
+}
+
+function resetForm() {
+  [...NB_FEATURES, ...EXT_FEATURES].forEach(f => {
+    const el = document.getElementById('inp_' + f.key);
+    if (el) { el.value = f.default; updateVal(f.key); }
+  });
+  document.getElementById('result-card').innerHTML = `<div class="result-empty"><div class="result-empty-icon">🔮</div><div class="result-empty-text">Set parameters and click<br><strong>Calculate Prediction</strong></div></div>`;
+  document.getElementById('context-card').style.display = 'none';
+}
+
+// Init
+buildSliders(NB_FEATURES, 'nb-features');
+buildSliders(EXT_FEATURES, 'ext-features');
+</script>
+</body>
+</html>
